@@ -1,0 +1,1607 @@
+package com.bailan.islandright.xposed
+
+import android.content.Context
+import android.graphics.Rect
+import android.graphics.Region
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import io.github.libxposed.api.XposedInterface
+import io.github.libxposed.api.XposedInterface.Chain
+import io.github.libxposed.api.XposedModule
+import java.lang.ref.WeakReference
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
+import java.util.IdentityHashMap
+import java.util.WeakHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Super Island hooks. This is a Kotlin/libxposed port of the hook set used by
+ * the reference "left super island" module: it moves the island to the left,
+ * shifts the left status-bar content out of its way, and exposes the per-state
+ * custom adjustments (album art, wave, app icon, expanded card, ...).
+ *
+ * Every hook is installed defensively. Missing private methods only disable the
+ * corresponding adjustment; the rest of the module stays active.
+ */
+object IslandHooks {
+    private const val TAG = "IslandRight"
+
+    private const val BASE = "miui.systemui.dynamicisland.window.content.DynamicIslandBaseContentView"
+    private const val CONTENT = "miui.systemui.dynamicisland.window.content.DynamicIslandContentView"
+    private const val FAKE = "miui.systemui.dynamicisland.window.content.DynamicIslandContentFakeView"
+    private const val DELEGATE = "miui.systemui.dynamicisland.anim.DynamicIslandAnimationDelegate"
+    private const val WINDOW = "miui.systemui.dynamicisland.window.DynamicIslandWindowView"
+    private const val COORD = "miui.systemui.dynamicisland.event.DynamicIslandEventCoordinator"
+    private const val UTILS = "miui.systemui.dynamicisland.DynamicIslandUtils"
+    private const val PLUGIN_PACKAGE = "miui.systemui.plugin"
+    private const val PLUGIN_FACTORY = "com.android.systemui.shared.plugins.PluginInstance\$PluginFactory"
+
+    private const val ANIM_WINDOW_MS = 600L
+    private const val FAKE_EMPTY_WINDOW_MS = 1500L
+
+    private val installedClasses: MutableSet<Class<*>> =
+        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(WeakHashMap()))
+    private val attemptedClasses: MutableSet<Class<*>> =
+        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(WeakHashMap()))
+    private val probedLoaders: MutableSet<ClassLoader> =
+        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(WeakHashMap()))
+    private val constructorDepth = ThreadLocal<IdentityHashMap<ClassLoader, Int>>()
+
+    @Volatile
+    private var constructorHooksInstalled = false
+
+    @Volatile
+    private var pluginFactoryHooked = false
+
+    @Volatile
+    private var animatingUntil = 0L
+
+    @Volatile
+    private var fakeEmptyUntil = 0L
+
+    @Volatile
+    private var forceAreaUntil = 0L
+
+    @Volatile
+    private var loggedSlide = false
+
+    private val main = Handler(Looper.getMainLooper())
+    private val digitIsland = WeakHashMap<View, Boolean>()
+    private val subIconApplied = WeakHashMap<View, Boolean>()
+    private val softenedHideAlphaDelegates: MutableSet<Any> =
+        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(WeakHashMap()))
+    private val islandHideDepth = ThreadLocal<Int>()
+
+    @Volatile
+    private var containerAlphaProperty: Any? = null
+
+    @Volatile
+    private var bigIslandAlphaProperty: Any? = null
+
+    @Volatile
+    private var bigIslandScaleProperty: Any? = null
+
+    @Volatile
+    private var bigIslandBlurProperty: Any? = null
+
+    private var gatherPivotView = WeakReference<View>(null)
+    private var gatherPivotX = 0f
+    private var gatherPivotY = 0f
+    private var lastWindow = WeakReference<View>(null)
+    private var lastFakeDelegate = WeakReference<Any?>(null)
+    private var reapplyView = WeakReference<Any?>(null)
+
+    @Volatile
+    private var lastExpandedY = Int.MIN_VALUE
+
+    @Volatile
+    private var lastBigWidthPx = 0
+
+    private var lastArtOffX = Float.NaN
+    private var lastArtOffY = Float.NaN
+    private var lastWaveOffX = Float.NaN
+    private var lastWaveOffY = Float.NaN
+
+    private val reapplyRunnable = Runnable {
+        val view = reapplyView.get() ?: return@Runnable
+        try {
+            reapplyArrangement(view)
+        } catch (error: Throwable) {
+            IslandLog.e("reapplyArrangement", error)
+        }
+    }
+
+    fun start(module: XposedModule, defaultClassLoader: ClassLoader) {
+        IslandLog.module = module
+        IslandRightConfigStore.init(module)
+
+        // The plugin may already be attached by the time the module starts.
+        installIfReady(module, defaultClassLoader)
+        probeLoader(module, ClassLoader.getSystemClassLoader(), force = true)
+
+        hookPluginFactory(module, defaultClassLoader)
+        hookClassLoaderConstructors(module, defaultClassLoader)
+        StatusBarHooks.hook(module, defaultClassLoader)
+    }
+
+    fun onConfigChanged() {
+        val view = lastWindow.get() ?: return
+        main.post { refresh(view) }
+    }
+
+    private fun installIfReady(module: XposedModule, loader: ClassLoader): Boolean {
+        val baseClass = try {
+            Class.forName(BASE, false, loader)
+        } catch (_: Throwable) {
+            return false
+        }
+        if (baseClass in installedClasses || baseClass in attemptedClasses) {
+            return baseClass in installedClasses
+        }
+        synchronized(attemptedClasses) {
+            if (baseClass in installedClasses || baseClass in attemptedClasses) {
+                return baseClass in installedClasses
+            }
+            attemptedClasses += baseClass
+        }
+        return try {
+            IslandLog.i("island loader found $loader")
+            installHooks(module, loader)
+            installedClasses += baseClass
+            true
+        } catch (error: Throwable) {
+            IslandLog.e("hook installation failed for ${baseClass.name}", error)
+            false
+        }
+    }
+
+    private fun installHooks(module: XposedModule, loader: ClassLoader) {
+        val base = Reflect.cls(BASE, loader) ?: return
+        val content = Reflect.cls(CONTENT, loader)
+        val delegate = Reflect.cls(DELEGATE, loader)
+        val window = Reflect.cls(WINDOW, loader)
+        val coord = Reflect.cls(COORD, loader)
+
+        IslandLog.i("BASE methods: ${Reflect.methodNames(base)}")
+        IslandLog.i("BASE fields: ${Reflect.fieldNames(base)}")
+
+        hookAfter(module, base, "setBigIslandX", 1, "setBigIslandX") { chain, result ->
+            applyX(chain.thisObject, "setBigIslandX")
+            result
+        }
+        hookAfter(module, base, "setBigIslandXHasSmallIsland", 1, "setBigIslandXHasSmallIsland") { chain, result ->
+            applyX(chain.thisObject, "setBigIslandXHasSmallIsland")
+            result
+        }
+        hookAfter(module, base, "calculateBigIslandWidth", 2, "calculateBigIslandWidth") { chain, result ->
+            applyBigWidth(chain.thisObject)
+            applyX(chain.thisObject, "calculateBigIslandWidth")
+            result
+        }
+        hookAfter(module, base, "setCutoutY", 1, "setCutoutY") { chain, result ->
+            applyY(chain.thisObject, chain.args.getOrNull(0))
+            result
+        }
+        hookAfter(module, base, "getExpandedViewY", 0, "getExpandedViewY") { chain, result ->
+            val context = Reflect.contextOf(chain.thisObject)
+            if (result is Number && Cfg.stateActive(Cfg.S_EXP, context)) {
+                val value = result.toInt() + Cfg.expDy()
+                if (value != lastExpandedY) {
+                    lastExpandedY = value
+                    IslandLog.i(
+                        "expandedY base=${result.toInt()} out=$value dy=${Cfg.expDy()}",
+                    )
+                }
+                numberResult(result, value)
+            } else {
+                result
+            }
+        }
+        hookAfter(module, base, "getExpandedViewMarginHorizontal", 0, "getExpandedViewMarginHorizontal") { chain, result ->
+            val context = Reflect.contextOf(chain.thisObject)
+            if (result is Number && Cfg.stateActive(Cfg.S_EXP, context)) {
+                numberResult(result, result.toInt() + Cfg.expDx())
+            } else {
+                result
+            }
+        }
+
+        hookBigIslandAnim(module, base, 10)
+        hookBigIslandAnim(module, base, 11)
+
+        hookBefore(module, base, "updateBigIslandLayout", 0, "updateBigIslandLayoutBefore") { chain ->
+            applyBigWidth(chain.thisObject)
+            chain.proceed()
+        }
+        hookAfter(module, base, "updateBigIslandLayout", 0, "updateBigIslandLayout") { chain, result ->
+            applyArtWave(chain.thisObject)
+            result
+        }
+        hookAfter(module, base, "updateExpandedSize", 3, "updateExpandedSize") { chain, result ->
+            reapplyDelayed(chain.thisObject)
+            result
+        }
+
+        if (delegate != null) {
+            IslandLog.i("DELEGATE methods: ${Reflect.methodNames(delegate)}")
+            captureContainerAlphaProperty(delegate)
+            hookBefore(module, delegate, "bigIslandToHiddenAnimation", 2, "keepPillUntilCutout") { chain ->
+                beginIslandHide()
+                hideAuxiliaryIslands(chain.thisObject)
+                chain.proceed()
+            }
+            hookAfter(module, delegate, "bigIslandToHiddenAnimation", 2, "keepPillUntilCutout") { chain, result ->
+                hideAuxiliaryIslands(chain.thisObject)
+                endIslandHide()
+                result
+            }
+            hookBefore(module, delegate, "bigIslandToDeletedAnimation", 1, "keepPillUntilCutout") { chain ->
+                beginIslandHide()
+                hideAuxiliaryIslands(chain.thisObject)
+                chain.proceed()
+            }
+            hookAfter(module, delegate, "bigIslandToDeletedAnimation", 1, "keepPillUntilCutout") { chain, result ->
+                hideAuxiliaryIslands(chain.thisObject)
+                endIslandHide()
+                result
+            }
+            hookBefore(module, delegate, "bigIslandToTempHiddenAnimation", 1, "keepPillUntilCutout") { chain ->
+                beginIslandHide()
+                hideAuxiliaryIslands(chain.thisObject)
+                chain.proceed()
+            }
+            hookAfter(module, delegate, "bigIslandToTempHiddenAnimation", 1, "keepPillUntilCutout") { chain, result ->
+                hideAuxiliaryIslands(chain.thisObject)
+                endIslandHide()
+                result
+            }
+            hookAfter(module, delegate, "getCutoutAnimState", 0, "getCutoutAnimState") { chain, result ->
+                softenHideAlphaEase(chain.thisObject)
+                keepPillOpaqueForHide(chain.thisObject, result)
+                result
+            }
+            hookAfter(module, delegate, "getBigIslandLeft", 0, "getBigIslandLeft") { chain, result ->
+                val view = Reflect.get(chain.thisObject, "view")
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
+                    numberResult(result, targetLeft(Reflect.contextOf(view), view).toFloat())
+                } else {
+                    result
+                }
+            }
+            hookAfter(module, delegate, "getCutoutLeft", 0, "getCutoutLeft") { chain, result ->
+                val view = Reflect.get(chain.thisObject, "view")
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
+                    // Collapse/expand to a single pixel at the calibrated
+                    // camera center. The point is hidden inside the physical
+                    // cutout, so the pill appears to retract behind the hole
+                    // instead of fading out while still visible.
+                    numberResult(result, Cfg.centerX() - 0.5f)
+                } else {
+                    result
+                }
+            }
+            hookAfter(module, delegate, "getSmallIslandLeft", 0, "getSmallIslandLeft") { chain, result ->
+                smallIslandLeft(chain.thisObject, result)
+            }
+            hookAfter(module, delegate, "getSmallIslandX", 0, "getSmallIslandX") { chain, result ->
+                smallIslandX(chain.thisObject, result)
+            }
+            hookAfter(module, delegate, "containerScheduleUpdate", 0, "containerScheduleUpdate") { chain, result ->
+                containerScheduleUpdate(chain.thisObject)
+                result
+            }
+            hookAfter(module, delegate, "bigIslandScheduleUpdate", 0, "bigIslandScheduleUpdate") { chain, result ->
+                bigIslandScheduleUpdate(chain.thisObject)
+                result
+            }
+            hookAfter(module, delegate, "setAnimating", 1, "setAnimating") { chain, result ->
+                setAnimating(chain.thisObject, chain.args.getOrNull(0))
+                result
+            }
+            hookAfter(module, delegate, "bigIslandToExpandedAnimation", 1, "bigIslandToExpandedAnimation") { chain, result ->
+                val view = Reflect.get(chain.thisObject, "view")
+                if (view != null) {
+                    IslandLog.i("bigIslandToExpanded reapply")
+                    reapplyDelayed(view)
+                }
+                result
+            }
+            hookAfter(module, delegate, "expandedToBigIslandAnimation", 1, "expandedToBigIslandAnimation") { chain, result ->
+                val view = Reflect.get(chain.thisObject, "view")
+                if (view != null) {
+                    IslandLog.i("expandedToBigIsland reapply")
+                    reapplyDelayed(view)
+                }
+                result
+            }
+            hookAfter(module, delegate, "appExpandedToBigIslandAnimation", 2, "appExpandedToBigIslandAnimation") { chain, result ->
+                onIslandExitTransition(chain.thisObject, "appExpanded->big")
+                result
+            }
+            hookAfter(module, delegate, "fakeViewToBigIsland", 2, "fakeViewToBigIsland") { chain, result ->
+                onIslandExitTransition(chain.thisObject, "fake->big")
+                result
+            }
+            hookBefore(module, delegate, "hiddenToBigIslandAnimation", 1, "hiddenToBigIslandAnimation") { chain ->
+                markForceArea()
+                chain.proceed()
+            }
+            hookBefore(module, delegate, "initToBigIslandAnimation", 1, "initToBigIslandAnimation") { chain ->
+                markForceArea()
+                chain.proceed()
+            }
+            hookAfter(module, delegate, "fakeViewToExpanded", 2, "fakeViewToExpanded") { chain, result ->
+                logFakeTransition(chain.thisObject, "fake->expanded")
+                result
+            }
+            hookAfter(module, delegate, "getCutoutTop", 0, "getCutoutTop") { chain, result ->
+                val view = Reflect.get(chain.thisObject, "view")
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
+                    // Keep the final point at the camera center rather than
+                    // following the big-island Y offset.
+                    numberResult(result, Cfg.centerY() - 0.5f)
+                } else {
+                    result
+                }
+            }
+            hookAfter(module, delegate, "getCutoutWidth", 0, "getCutoutWidth") { chain, result ->
+                val view = Reflect.get(chain.thisObject, "view")
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
+                    // Right edge of a 1 px dot centred on the camera hole.
+                    numberResult(result, Cfg.centerX() + 0.5f)
+                } else {
+                    result
+                }
+            }
+            hookAfter(module, delegate, "getCutoutHeight", 0, "getCutoutHeight") { chain, result ->
+                val view = Reflect.get(chain.thisObject, "view")
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
+                    // Bottom edge of a 1 px dot centred on the camera hole.
+                    numberResult(result, Cfg.centerY() + 0.5f)
+                } else {
+                    result
+                }
+            }
+        }
+
+        hookAfter(module, base, "onIslandClick", 0, "onIslandClick") { chain, result ->
+            applyArtWave(chain.thisObject)
+            reapplyDelayed(chain.thisObject)
+            result
+        }
+
+        if (content != null) {
+            hookAfter(module, content, "onIslandClick", 0, "onIslandClick") { chain, result ->
+                applyArtWave(chain.thisObject)
+                reapplyDelayed(chain.thisObject)
+                result
+            }
+            hookBefore(module, content, "updateBigIslandLayout", 0, "updateBigIslandLayoutBefore") { chain ->
+                applyBigWidth(chain.thisObject)
+                chain.proceed()
+            }
+            hookAfter(module, content, "updateBigIslandLayout", 0, "updateBigIslandLayout") { chain, result ->
+                applyArtWave(chain.thisObject)
+                reapplyDelayed(chain.thisObject)
+                result
+            }
+            hookAfter(module, content, "updateExpandedView", 2, "updateExpandedView") { chain, result ->
+                reapplyDelayed(chain.thisObject)
+                result
+            }
+        }
+
+        if (window != null) {
+            IslandLog.i("WINDOW methods: ${Reflect.methodNames(window)}")
+            hookAfter(module, window, "addDynamicIslandData", 5, "addDynamicIslandData") { chain, result ->
+                val self = chain.thisObject
+                if (self is View) {
+                    lastWindow = WeakReference(self)
+                    scheduleWindowRefresh(self)
+                }
+                result
+            }
+            hookAfter(module, window, "getCutoutRect", 0, "getCutoutRect") { chain, result ->
+                if (result is Rect && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(chain.thisObject))) {
+                    val width = result.width()
+                    val height = result.height()
+                    if (width > 0 && height > 0) {
+                        val bigX = Cfg.bigX()
+                        val bigY = Cfg.bigY()
+                        val halfW = width / 2
+                        val halfH = height / 2
+                        result.set(bigX - halfW, bigY - halfH, bigX + halfW, bigY + halfH)
+                    }
+                }
+                result
+            }
+            hookAfter(module, window, "getCutoutRect", 0, "getCutoutRect install") { chain, result ->
+                val self = chain.thisObject
+                if (self is View) installConfigListener(self)
+                result
+            }
+        }
+
+        if (coord != null) {
+            // On the 17.x plugin updateTouchRegion lives on the event coordinator,
+            // not on DynamicIslandWindowView.
+            hookAfter(module, coord, "updateTouchRegion", 0, "updateTouchRegion") { chain, result ->
+                val windowView = Reflect.get(chain.thisObject, "windowView")
+                if (windowView is View) installConfigListener(windowView)
+                result
+            }
+            hookAfter(module, coord, "getDefaultIslandTouchRegion", 0, "getDefaultIslandTouchRegion") { chain, result ->
+                val self = chain.thisObject
+                val windowView = Reflect.get(self, "windowView")
+                if (windowView is View) installConfigListener(windowView)
+                var context = if (windowView is View) windowView.context else null
+                if (context == null) context = Reflect.get(self, "ctx") as? Context
+                if (Cfg.active(context) && context != null) {
+                    Region(0, 0, Reflect.screenWidth(context) / 2, Reflect.dp(context, 60))
+                } else {
+                    result
+                }
+            }
+        }
+
+        try {
+            hookOs4(module, loader)
+        } catch (error: Throwable) {
+            IslandLog.e("hookOs4", error)
+        }
+
+        // Keep the fake-view class referenced so the import is not unused on builds
+        // where the OS4 hooks are unavailable.
+        if (FAKE.isNotEmpty() && UTILS.isNotEmpty()) {
+            // no-op
+        }
+    }
+
+    private fun hookOs4(module: XposedModule, loader: ClassLoader) {
+        val content = Reflect.cls(CONTENT, loader)
+        if (content != null) {
+            hookAfter(module, content, "calculateBigIslandWidth", 0, "os4 calculateBigIslandWidth") { chain, result ->
+                applyBigWidth(chain.thisObject)
+                applyX(chain.thisObject, "os4 calculateBigIslandWidth")
+                Reflect.call(chain.thisObject, "updateBigIslandLayout")
+                result
+            }
+            hookAfter(module, content, "updateExpandedView", 3, "os4 updateExpandedView") { chain, result ->
+                reapplyDelayed(chain.thisObject)
+                result
+            }
+            hookAfter(module, content, "updateBigIslandView", 3, "os4 content updateBigIslandView") { chain, result ->
+                applyArtWave(chain.thisObject)
+                reapplyDelayed(chain.thisObject)
+                result
+            }
+        }
+        val base = Reflect.cls(BASE, loader)
+        if (base != null) {
+            hookAfter(module, base, "updateBigIslandView", 3, "os4 base updateBigIslandView") { chain, result ->
+                applyArtWave(chain.thisObject)
+                reapplyDelayed(chain.thisObject)
+                result
+            }
+        }
+        val fakeAnimator = Reflect.cls("miui.systemui.dynamicisland.anim.ui.animator.FakeViewAnimator", loader)
+        if (fakeAnimator != null) {
+            hookAfter(module, fakeAnimator, "fakeViewToBigIsland", 2, "os4 fakeViewToBigIsland") { chain, result ->
+                val delegate = Reflect.get(chain.thisObject, "delegate")
+                if (delegate != null) {
+                    onIslandExitTransition(delegate, "os4 fake->big")
+                }
+                result
+            }
+            hookAfter(module, fakeAnimator, "fakeViewToExpanded", 2, "os4 fakeViewToExpanded") { chain, result ->
+                val delegate = Reflect.get(chain.thisObject, "delegate")
+                if (delegate != null) {
+                    logFakeTransition(delegate, "os4 fake->expanded")
+                }
+                result
+            }
+        }
+        val propertyUpdater = Reflect.cls(
+            "miui.systemui.dynamicisland.anim.ui.animator.IslandPropertyUpdater",
+            loader,
+        )
+        if (propertyUpdater != null) {
+            hookAfter(module, propertyUpdater, "updateBigIsland", 1, "os4 updateBigIsland") { chain, result ->
+                val fakeDelegate = lastFakeDelegate.get()
+                if (fakeDelegate != null) {
+                    if (isIslandAnimating()) followFakeSlide(fakeDelegate)
+                    if (isFakeEmptyCapsule()) setFakeContentVisible(fakeDelegate, false)
+                }
+                val view = Reflect.get(chain.thisObject, "view")
+                if (view != null) {
+                    applyArtWaveOnTop(view)
+                }
+                result
+            }
+        }
+        val calculator = Reflect.cls(
+            "miui.systemui.dynamicisland.anim.ui.animator.IslandCoordinateCalculator",
+            loader,
+        )
+        if (calculator != null) {
+            IslandLog.i("OS4 IslandCoordinateCalculator found")
+            hookAfter(module, calculator, "getSmallIslandStart", 0, "os4 getSmallIslandStart") { chain, result ->
+                os4SmallStart(chain.thisObject, result)
+            }
+            hookAfter(module, calculator, "getSmallIslandX", 0, "os4 getSmallIslandX") { chain, result ->
+                os4SmallX(chain.thisObject, result)
+            }
+            hookAfter(module, calculator, "getCutoutStart", 0, "os4 getCutoutStart") { chain, result ->
+                os4CutoutStart(chain.thisObject, result)
+            }
+        } else {
+            IslandLog.i("OS4 IslandCoordinateCalculator not found (OS3)")
+        }
+    }
+
+    private fun hookBigIslandAnim(module: XposedModule, base: Class<*>, argc: Int) {
+        hookBefore(module, base, "doBigIslandAnim", argc, "doBigIslandAnim/$argc") { chain ->
+            val self = chain.thisObject
+            val context = Reflect.contextOf(self)
+            if (context == null || !Cfg.stateActive(Cfg.S_BIG, context)) {
+                return@hookBefore chain.proceed()
+            }
+            val args = chain.args.toTypedArray()
+            val screenWidth = Reflect.screenWidth(context)
+            val width = (args.getOrNull(2) as? Number)?.toInt() ?: 0
+            val contentView = args.getOrNull(8)
+            val contentIsNotView = contentView !is View
+            if (args.size < 9 || width <= 0) return@hookBefore chain.proceed()
+            val customWidth = customBigWidthPx(context)
+            if (!isMediaIsland(contentView)) {
+                val target = targetLeft(context, contentView)
+                // Let the system animate the width down to the cutout; only keep
+                // the left edge anchored at the camera position.
+                val translation = target - (screenWidth - width) / 2.0f
+                args[3] = translation
+                IslandLog.i(
+                    "non-media island -> W=$width p4=$translation left=$target custom=$customWidth",
+                )
+                return@hookBefore chain.proceed(args)
+            }
+            if (customWidth > 0) {
+                val translation = ((Cfg.bigX() - 82) + 120f) - (screenWidth - width) / 2.0f
+                args[3] = translation
+                IslandLog.i(
+                    "media island(custom) -> single=${!contentIsNotView} W=$width p4=$translation screen=$screenWidth custom=$customWidth",
+                )
+                return@hookBefore chain.proceed(args)
+            }
+            val newWidth = maxOf(120, width - 40)
+            val translation = ((Cfg.bigX() - 82) + 120f) - (screenWidth - newWidth) / 2.0f
+            args[2] = newWidth
+            args[3] = translation
+            IslandLog.i(
+                "media island -> single=${!contentIsNotView} W=$newWidth p4=$translation screen=$screenWidth custom=$customWidth",
+            )
+            chain.proceed(args)
+        }
+        hookAfter(module, base, "doBigIslandAnim", argc, "doBigIslandAnim/$argc") { chain, result ->
+            try {
+                applyArtWave(chain.args.getOrNull(8))
+            } catch (error: Throwable) {
+                IslandLog.e("artWaveOffset", error)
+            }
+            result
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Small-island positioning (delegate)
+    // ---------------------------------------------------------------------
+
+    private fun smallIslandLeft(delegate: Any?, result: Any?): Any? {
+        val view = Reflect.get(delegate, "view") ?: return result
+        val context = Reflect.contextOf(view)
+        if (!Cfg.active(context)) return result
+        val smallWidth = Reflect.callInt(view, "getSmallIslandViewWidth")
+        val smallView = Reflect.call(view, "getSmallIslandView")
+        val hasSmall = Reflect.call(view, "hasSmallIsland") as? Boolean ?: false
+        if (hasSmall) {
+            if (Cfg.stateActive(Cfg.S_SUB, context)) {
+                val bigWidth = Reflect.callInt(view, "getBigIslandViewWidthHasSmallIsland")
+                val target = targetLeft(context, view) + bigWidth + Reflect.dp(context, 8) + Cfg.subDx()
+                if (smallView is View) smallView.translationY = Cfg.offsetY(Cfg.S_SUB).toFloat()
+                applySubIcon(smallView, context, true)
+                IslandLog.i("subIsland left=$target mainW=$bigWidth smallW=$smallWidth")
+                return numberResult(result, target.toFloat())
+            }
+            return result
+        }
+        if (Cfg.stateActive(Cfg.S_SMALL, context)) {
+            if (smallView is View) smallView.translationY = Cfg.offsetY(Cfg.S_SMALL).toFloat()
+            applySubIcon(smallView, context, false)
+            return numberResult(result, Cfg.smallX() - smallWidth / 2f)
+        }
+        return result
+    }
+
+    private fun smallIslandX(delegate: Any?, result: Any?): Any? {
+        val view = Reflect.get(delegate, "view") ?: return result
+        val context = Reflect.contextOf(view)
+        if (!Cfg.active(context)) return result
+        val smallWidth = Reflect.callInt(view, "getSmallIslandViewWidth")
+        val hasSmall = Reflect.call(view, "hasSmallIsland") as? Boolean ?: false
+        if (hasSmall) {
+            if (Cfg.stateActive(Cfg.S_SUB, context)) {
+                val bigWidth = Reflect.callInt(view, "getBigIslandViewWidthHasSmallIsland")
+                val target = targetLeft(context, view) + bigWidth + Reflect.dp(context, 8) + Cfg.subDx()
+                applySubIcon(Reflect.call(view, "getSmallIslandView"), context, true)
+                IslandLog.i("subIslandX left=$target sw=$smallWidth")
+                val screenWidth = Reflect.screenWidth(context)
+                return numberResult(result, smallWidth / 2 + target - screenWidth / 2)
+            }
+            return result
+        }
+        if (Cfg.stateActive(Cfg.S_SMALL, context)) {
+            val screenWidth = Reflect.screenWidth(context)
+            return numberResult(result, Cfg.smallX() - screenWidth / 2)
+        }
+        return result
+    }
+
+    private fun os4SmallStart(calculator: Any?, result: Any?): Any? {
+        try {
+            val view = Reflect.get(calculator, "view")
+            val context = Reflect.contextOf(view)
+            if (context == null || !Cfg.active(context) ||
+                Reflect.callBool(view, "hasSmallIsland") ||
+                !Cfg.stateActive(Cfg.S_SMALL, context)
+            ) {
+                return result
+            }
+            val smallWidth = Reflect.callInt(view, "getSmallIslandViewWidth")
+            return numberResult(result, Cfg.smallX() - smallWidth / 2f)
+        } catch (error: Throwable) {
+            IslandLog.e("os4SmallStart", error)
+            return result
+        }
+    }
+
+    private fun os4SmallX(calculator: Any?, result: Any?): Any? {
+        try {
+            val view = Reflect.get(calculator, "view")
+            val context = Reflect.contextOf(view) ?: return result
+            if (!Cfg.active(context)) return result
+            val screenWidth = Reflect.screenWidth(context)
+            val smallWidth = Reflect.callInt(view, "getSmallIslandViewWidth")
+            if (Reflect.callBool(view, "hasSmallIsland")) {
+                if (!Cfg.stateActive(Cfg.S_SUB, context)) return result
+                var bigWidth = Reflect.callInt(view, "getBigIslandViewWidthHasSmallIsland")
+                if (bigWidth <= 0) bigWidth = Reflect.callInt(view, "getBigIslandViewWidth")
+                applySubIcon(Reflect.call(view, "getSmallIslandView"), context, true)
+                val target = targetLeft(context, view) + bigWidth +
+                    Reflect.dp(context, 8) + Cfg.subDx() + smallWidth / 2f -
+                    screenWidth / 2f
+                return numberResult(result, target)
+            }
+            if (Cfg.stateActive(Cfg.S_SMALL, context)) {
+                applySubIcon(Reflect.call(view, "getSmallIslandView"), context, false)
+                return numberResult(result, Cfg.smallX() - screenWidth / 2f)
+            }
+            return result
+        } catch (error: Throwable) {
+            IslandLog.e("os4SmallX", error)
+            return result
+        }
+    }
+
+    private fun os4CutoutStart(calculator: Any?, result: Any?): Any? {
+        try {
+            val view = Reflect.get(calculator, "view")
+            val context = Reflect.contextOf(view)
+            if (context != null && Cfg.stateActive(Cfg.S_BIG, context)) {
+                return numberResult(result, targetLeft(context, view).toFloat())
+            }
+        } catch (error: Throwable) {
+            IslandLog.e("os4CutoutStart", error)
+        }
+        return result
+    }
+
+    // ---------------------------------------------------------------------
+    // Geometry helpers
+    // ---------------------------------------------------------------------
+
+    /**
+     * The stock hide animation fades the big-island content out almost
+     * instantly while the pill takes ~0.5s to collapse. That leaves a blank
+     * black pill before it vanishes. Use the same spring as the pill
+     * collapse for the content fade so both finish together.
+     *
+     * ALPHA_EASE is only read by the three big-island hide animations, so
+     * replacing it does not affect the reverse appearance animation.
+     */
+    private fun softenHideAlphaEase(delegate: Any?) {
+        if (delegate == null || delegate in softenedHideAlphaDelegates) return
+        try {
+            val showEase = Reflect.get(delegate, "SHOW_EASE") ?: return
+            val field = delegate.javaClass.getDeclaredField("ALPHA_EASE")
+            field.isAccessible = true
+            field.set(delegate, showEase)
+            softenedHideAlphaDelegates.add(delegate)
+            IslandLog.i("island hide alpha ease softened")
+        } catch (error: Throwable) {
+            softenedHideAlphaDelegates.add(delegate)
+            IslandLog.e("island hide alpha ease softening failed", error)
+        }
+    }
+
+    private fun beginIslandHide() {
+        islandHideDepth.set((islandHideDepth.get() ?: 0) + 1)
+    }
+
+    private fun endIslandHide() {
+        val depth = (islandHideDepth.get() ?: 0) - 1
+        if (depth <= 0) {
+            islandHideDepth.remove()
+        } else {
+            islandHideDepth.set(depth)
+        }
+    }
+
+    private fun captureContainerAlphaProperty(delegate: Class<*>) {
+        if (containerAlphaProperty == null) {
+            containerAlphaProperty = staticField(delegate, "CONTAINER_ALPHA")
+        }
+        if (bigIslandAlphaProperty == null) {
+            bigIslandAlphaProperty = staticField(delegate, "BIG_ISLAND_ALPHA")
+        }
+        if (bigIslandScaleProperty == null) {
+            bigIslandScaleProperty = staticField(delegate, "BIG_ISLAND_SCALE")
+        }
+        if (bigIslandBlurProperty == null) {
+            bigIslandBlurProperty = staticField(delegate, "BIG_ISLAND_BLUR")
+        }
+        if (containerAlphaProperty == null || bigIslandScaleProperty == null) {
+            IslandLog.w("island retract properties not fully available")
+        }
+    }
+
+    /**
+     * During a hide animation the stock animation fades the container out at
+     * the same time as it clips. With the clip target set to a 1 px point at
+     * the camera cutout, keeping the container opaque makes the pill visibly
+     * shrink into that hidden point; the window/state hide then removes it.
+     */
+    /**
+     * The stock hide transition briefly leaves the app-icon small island and
+     * the fake transition view at the native centre of the status bar. They
+     * are what stayed visible after the big island had already shrunk toward
+     * the camera. Hide them for the hide-to-empty paths so only the big pill
+     * remains and retracts into the camera cutout.
+     */
+    private fun hideAuxiliaryIslands(delegate: Any?) {
+        val view = Reflect.get(delegate, "view") ?: return
+        val smallIsland = Reflect.call(view, "getSmallIslandView") as? View
+        if (smallIsland != null) {
+            smallIsland.visibility = View.INVISIBLE
+        }
+        val fakeView = Reflect.call(view, "getFakeView") as? View
+        if (fakeView != null) {
+            fakeView.visibility = View.INVISIBLE
+        }
+    }
+
+    private fun keepPillOpaqueForHide(delegate: Any?, state: Any?) {
+        if (state == null || (islandHideDepth.get() ?: 0) <= 0) return
+        val containerAlpha = containerAlphaProperty ?: return
+        val view = Reflect.get(delegate, "view")
+        val width = if (view != null) Reflect.callInt(view, "getBigIslandViewWidth") else 0
+        val targetScale = if (width > 0) 1f / width else 0.003f
+        try {
+            Reflect.call(state, "add", containerAlpha, 1.0f, longArrayOf())
+            bigIslandAlphaProperty?.let {
+                Reflect.call(state, "add", it, 1.0f, longArrayOf())
+            }
+            bigIslandBlurProperty?.let {
+                Reflect.call(state, "add", it, 0.0f, longArrayOf())
+            }
+            bigIslandScaleProperty?.let {
+                Reflect.call(state, "add", it, targetScale, longArrayOf())
+            }
+            prepareGatherPivot(view)
+            IslandLog.i("island retract gathers content to hole scale=$targetScale")
+        } catch (error: Throwable) {
+            IslandLog.e("island retract gather setup failed", error)
+        }
+    }
+
+    /**
+     * Scale the big-island content around the camera hole instead of only
+     * clipping the background from one side. With the background clip and
+     * this scale on the same spring, the pill and its content converge
+     * radially onto the 1 px dot behind the hole.
+     */
+    private fun prepareGatherPivot(view: Any?) {
+        val bigView = Reflect.call(view, "getBigIslandView") as? View ?: return
+        if (gatherPivotView.get() !== bigView) {
+            gatherPivotX = bigView.pivotX
+            gatherPivotY = bigView.pivotY
+            gatherPivotView = WeakReference(bigView)
+        }
+        bigView.pivotX = (Cfg.centerX() - bigView.left).toFloat()
+        bigView.pivotY = (Cfg.centerY() - bigView.top).toFloat()
+    }
+
+    private fun restoreGatherPivot() {
+        val view = gatherPivotView.get() ?: return
+        view.pivotX = gatherPivotX
+        view.pivotY = gatherPivotY
+        gatherPivotView = WeakReference(null)
+    }
+
+    private fun staticField(cls: Class<*>, name: String): Any? {
+        var type: Class<*>? = cls
+        while (type != null) {
+            try {
+                val field = type.getDeclaredField(name)
+                field.isAccessible = true
+                return field.get(null)
+            } catch (_: NoSuchFieldException) {
+                type = type.superclass
+            } catch (_: Throwable) {
+                return null
+            }
+        }
+        return null
+    }
+
+    private fun targetLeft(context: Context?, view: Any?): Int {
+        var cutoutWidth = Reflect.getInt(view, "cutoutWidth", Reflect.dp(context, 20))
+        if (cutoutWidth <= 0) cutoutWidth = Reflect.dp(context, 20)
+        return Cfg.bigX() - cutoutWidth / 2
+    }
+
+    private fun applyX(view: Any?, source: String) {
+        val context = Reflect.contextOf(view)
+        if (!Cfg.stateActive(Cfg.S_BIG, context)) return
+        var cutoutWidth = Reflect.getInt(view, "cutoutWidth", Reflect.dp(context, 20))
+        if (cutoutWidth <= 0) cutoutWidth = Reflect.dp(context, 20)
+        val bigX = Cfg.bigX() - cutoutWidth / 2
+        Reflect.setInt(view, "bigIslandX", bigX)
+        Reflect.setInt(view, "bigIslandXHasSmallIsland", bigX)
+        IslandLog.i("$source -> bigIslandX=$bigX cutout=$cutoutWidth X=${Cfg.bigX()}")
+        applyArtWave(view)
+    }
+
+    private fun applyY(view: Any?, raw: Any?) {
+        if (!Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) return
+        val bigY = Cfg.bigY().toFloat()
+        Reflect.setFloat(view, "cutoutY", bigY)
+        if (Reflect.get(view, "pendingCutoutY") != null) {
+            Reflect.setFloat(view, "pendingCutoutY", bigY)
+        }
+        Reflect.call(view, "calculateBigIslandY")
+        IslandLog.i(
+            "setCutoutY raw=$raw -> $bigY marginTop=${Reflect.getInt(view, "islandViewMarginTop", -1)} " +
+                "expandedY=${Reflect.getInt(view, "expandedViewY", -1)} " +
+                "islandH=${Reflect.callInt(view, "getIslandViewHeight")}",
+        )
+    }
+
+    private fun customBigWidthPx(context: Context?): Int {
+        if (context == null || !Cfg.active(context)) return 0
+        val widthDp = Cfg.bigWidth()
+        if (widthDp <= 0) return 0
+        val screenWidth = Reflect.screenWidth(context)
+        if (screenWidth <= 0) return 0
+        return Reflect.dp(context, widthDp).coerceIn(1, screenWidth)
+    }
+
+    private fun applyBigWidth(self: Any?) {
+        val context = Reflect.contextOf(self) ?: return
+        val widthPx = customBigWidthPx(context)
+        if (widthPx <= 0) return
+
+        Reflect.setInt(self, "bigIslandViewWidth", widthPx)
+        Reflect.setInt(self, "bigIslandViewWidthHasSmallIsland", widthPx)
+        if (widthPx != lastBigWidthPx) {
+            lastBigWidthPx = widthPx
+            IslandLog.i("big width=$widthPx (${Cfg.bigWidth()}dp)")
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // In-island custom adjustments
+    // ---------------------------------------------------------------------
+
+    private fun applyArtWave(view: Any?) {
+        applyArtWave(view, isIslandAnimating())
+    }
+
+    private fun applyArtWaveOnTop(view: Any?) {
+        applyArtWave(view, !(!isIslandAnimating() && System.currentTimeMillis() < forceAreaUntil))
+    }
+
+    private fun applyArtWave(obj: Any?, animating: Boolean) {
+        if (obj !is View) return
+        val context = obj.context ?: return
+        if (!Cfg.stateActive(Cfg.S_BIG, context)) return
+        if (!isMediaIsland(obj)) {
+            resetArtWave(obj)
+            val areaLeft = Reflect.call(obj, "getBigIslandAreaLeft")
+            if (areaLeft is View) {
+                val dx: Float
+                val dy: Float
+                if (isDigitTextIsland(obj)) {
+                    val active = Cfg.stateActive(Cfg.S_DIGIT_ICON, context)
+                    dx = (Reflect.dp(context, 33) + if (active) Cfg.digitIconDx() else 0).toFloat()
+                    dy = if (active) Cfg.digitIconDy().toFloat() else 0f
+                } else {
+                    dx = (if (!bigIslandLeftHasText(obj)) Reflect.dp(context, 43) else Reflect.dp(context, 29)).toFloat()
+                    dy = 0f
+                }
+                if (areaLeft.translationX != dx) areaLeft.translationX = dx
+                if (areaLeft.translationY != dy) areaLeft.translationY = dy
+            }
+            shiftAppIcon(obj, context)
+            return
+        }
+        val areaLeft = Reflect.call(obj, "getBigIslandAreaLeft")
+        if (areaLeft is View) {
+            val active = Cfg.stateActive(Cfg.S_ART, context)
+            val artDx = if (active) Cfg.artDx().toFloat() else 0f
+            val artDy = if (active) Cfg.artDy().toFloat() else 0f
+            val translationX = if (animating) areaLeft.translationX + artDx else artDx
+            if (areaLeft.translationX != translationX) areaLeft.translationX = translationX
+            if (areaLeft.translationY != artDy) areaLeft.translationY = artDy
+            if (artDx != lastArtOffX || artDy != lastArtOffY) {
+                IslandLog.i("art offset X=$artDx Y=$artDy")
+                lastArtOffX = artDx
+                lastArtOffY = artDy
+            }
+        }
+        shiftAppIcon(obj, context)
+        val areaRight = Reflect.call(obj, "getBigIslandAreaRight")
+        if (areaRight is View) {
+            val active = Cfg.stateActive(Cfg.S_WAVE, context)
+            val waveDx = if (active) Cfg.waveDx() + 150f else 0f
+            val waveDy = if (active) Cfg.waveDy().toFloat() else 0f
+            val translationX = if (animating) areaRight.translationX + waveDx else waveDx
+            if (areaRight.translationX != translationX) areaRight.translationX = translationX
+            if (areaRight.translationY != waveDy) areaRight.translationY = waveDy
+            if (waveDx != lastWaveOffX || waveDy != lastWaveOffY) {
+                IslandLog.i("wave offset X=$waveDx Y=$waveDy")
+                lastWaveOffX = waveDx
+                lastWaveOffY = waveDy
+            }
+        }
+    }
+
+    private fun resetArtWave(obj: Any?) {
+        val areaLeft = Reflect.call(obj, "getBigIslandAreaLeft")
+        if (areaLeft is View) {
+            if (areaLeft.translationX != 0f) areaLeft.translationX = 0f
+            if (areaLeft.translationY != 0f) areaLeft.translationY = 0f
+        }
+        val areaRight = Reflect.call(obj, "getBigIslandAreaRight")
+        if (areaRight is View) {
+            if (areaRight.translationX != 0f) areaRight.translationX = 0f
+            if (areaRight.translationY != 0f) areaRight.translationY = 0f
+        }
+    }
+
+    private fun isDigitTextIsland(obj: Any?): Boolean {
+        if (obj !is View) return false
+        if (digitIsland[obj] != null) return true
+        return try {
+            val context = obj.context
+            // Look the IDs up by name: their numeric values differ between the
+            // 17.x (HyperOS 3) and 18.x (HyperOS 4) plugins. Hardcoded IDs from
+            // one plugin version can match an unrelated view on another.
+            val found = findById(obj, context, "island_chronometer") ||
+                findById(obj, context, "island_container_module_same_width_digit") ||
+                findById(obj, context, "island_container_module_fix_width_digit") ||
+                findById(obj, context, "island_container_module_fixed_width_digit")
+            if (found) digitIsland[obj] = true
+            found
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun findById(view: View, context: Context?, name: String): Boolean {
+        val id = Reflect.id(context, name)
+        return id != 0 && view.findViewById<View>(id) != null
+    }
+
+    private fun isMediaIsland(obj: Any?): Boolean {
+        if (obj !is View) return true
+        if (isDigitTextIsland(obj)) return false
+        return try {
+            val template = Reflect.call(obj, "getTemplate")
+            val area = if (template != null) Reflect.call(template, "getBigIslandArea") else null
+            if (area == null) {
+                true
+            } else {
+                val hasText = Reflect.call(area, "getTextInfo") != null ||
+                    Reflect.call(area, "getFixedWidthDigitInfo") != null ||
+                    Reflect.call(area, "getSameWidthDigitInfo") != null ||
+                    Reflect.call(area, "getProgressTextInfo") != null
+                if (hasText) {
+                    false
+                } else {
+                    val left = Reflect.call(area, "getImageTextInfoLeft")
+                    val right = Reflect.call(area, "getImageTextInfoRight")
+                    if (left == null && right == null) {
+                        true
+                    } else {
+                        val leftHasText = left != null && Reflect.call(left, "getTextInfo") != null
+                        val rightHasText = right != null && Reflect.call(right, "getTextInfo") != null
+                        !(leftHasText || rightHasText)
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            true
+        }
+    }
+
+    private fun bigIslandLeftHasText(obj: Any?): Boolean {
+        return try {
+            val template = Reflect.call(obj, "getTemplate")
+            val area = if (template != null) Reflect.call(template, "getBigIslandArea") else null
+            if (area == null) {
+                true
+            } else {
+                val left = Reflect.call(area, "getImageTextInfoLeft")
+                left != null && Reflect.call(left, "getTextInfo") != null
+            }
+        } catch (_: Throwable) {
+            true
+        }
+    }
+
+    private fun shiftAppIcon(obj: Any?, context: Context) {
+        if (obj !is View) return
+        try {
+            val leftPicName = leftPicName(obj) ?: run {
+                IslandLog.i("app icon skip: pic unknown")
+                return
+            }
+            if (leftPicName.contains("album") || leftPicName.contains("media") ||
+                leftPicName.contains("cover") || isDigitTextIsland(obj)
+            ) {
+                return
+            }
+            var icon: View? = null
+            val names = arrayOf("island_app_icon", "island_icon", "island_fix_icon")
+            for (name in names) {
+                val id = Reflect.id(context, name)
+                if (id != 0) {
+                    val candidate = obj.findViewById<View>(id)
+                    if (candidate != null && candidate.visibility == View.VISIBLE && candidate.width > 0) {
+                        icon = candidate
+                        break
+                    }
+                }
+            }
+            if (icon == null) return
+            val active = Cfg.stateActive(Cfg.S_APP_ICON, context)
+            val dx = if (active) Cfg.appIconDx().toFloat() else 0f
+            val dy = if (active) Cfg.appIconDy().toFloat() else 0f
+            if (icon.translationX != dx) icon.translationX = dx
+            if (icon.translationY != dy) icon.translationY = dy
+            IslandLog.i("app icon shift tx=$dx id=${icon.id} pic=$leftPicName")
+        } catch (error: Throwable) {
+            IslandLog.e("shiftAppIcon", error)
+        }
+    }
+
+    private fun leftPicName(obj: Any?): String? {
+        return try {
+            val template = Reflect.call(obj, "getTemplate") ?: return null
+            val area = Reflect.call(template, "getBigIslandArea") ?: return null
+            val left = Reflect.call(area, "getImageTextInfoLeft") ?: return null
+            val picInfo = Reflect.call(left, "getPicInfo") ?: return null
+            val pic = Reflect.call(picInfo, "getPic")
+            pic as? String
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun applySubIcon(obj: Any?, context: Context?, hasSmallIsland: Boolean) {
+        if (obj !is ViewGroup) return
+        val active = hasSmallIsland && Cfg.stateActive(Cfg.S_SUB_ICON, context)
+        val previous = subIconApplied[obj]
+        if (active || previous == true) {
+            val dx = if (active) Cfg.subIconDx().toFloat() else 0f
+            val dy = if (active) Cfg.subIconDy().toFloat() else 0f
+            for (index in 0 until obj.childCount) {
+                val child = obj.getChildAt(index) ?: continue
+                if (child.translationX != dx) child.translationX = dx
+                if (child.translationY != dy) child.translationY = dy
+            }
+            subIconApplied[obj] = active
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Animation / fake-view handling
+    // ---------------------------------------------------------------------
+
+    private fun markAnimating() {
+        animatingUntil = System.currentTimeMillis() + ANIM_WINDOW_MS
+    }
+
+    private fun clearAnimating() {
+        animatingUntil = 0L
+    }
+
+    private fun isIslandAnimating(): Boolean = System.currentTimeMillis() < animatingUntil
+
+    private fun beginFakeEmptyCapsule() {
+        fakeEmptyUntil = System.currentTimeMillis() + FAKE_EMPTY_WINDOW_MS
+    }
+
+    private fun isFakeEmptyCapsule(): Boolean = System.currentTimeMillis() < fakeEmptyUntil
+
+    private fun forceRealIslandLater(obj: Any) {
+        main.postDelayed({
+            if (!isIslandAnimating()) forceRealIsland(obj)
+        }, 520L)
+    }
+
+    private fun fakeFromDelegate(delegate: Any?): Any? {
+        val view = Reflect.get(delegate, "view") ?: return null
+        return Reflect.call(view, "getFakeView")
+    }
+
+    private fun setFakeContentVisible(delegate: Any?, visible: Boolean) {
+        try {
+            val fakeView = fakeFromDelegate(delegate)
+            if (fakeView is ViewGroup) {
+                val context = fakeView.context
+                val ids = intArrayOf(
+                    Reflect.id(context, "fake_big_container"),
+                    Reflect.id(context, "fake_area_left"),
+                    Reflect.id(context, "fake_area_right"),
+                )
+                var handled = false
+                for (id in ids) {
+                    if (id == 0) continue
+                    val child = fakeView.findViewById<View>(id) ?: continue
+                    val target = if (visible) View.VISIBLE else View.INVISIBLE
+                    if (child.visibility != target) child.visibility = target
+                    handled = true
+                }
+                if (!handled) {
+                    for (index in 0 until fakeView.childCount) {
+                        val child = fakeView.getChildAt(index) ?: continue
+                        val simpleName = child.javaClass.simpleName
+                        if (simpleName.contains("Background") ||
+                            simpleName.contains("Mask") ||
+                            simpleName.contains("Outline")
+                        ) {
+                            continue
+                        }
+                        val target = if (visible) View.VISIBLE else View.INVISIBLE
+                        if (child.visibility != target) child.visibility = target
+                    }
+                }
+                if (visible) fakeEmptyUntil = 0L
+            }
+        } catch (error: Throwable) {
+            IslandLog.e("setFakeContentVisible", error)
+        }
+    }
+
+    private fun followFakeSlide(delegate: Any?) {
+        if (!isIslandAnimating() || delegate == null) return
+        try {
+            val fakeView = fakeFromDelegate(delegate)
+            val view = Reflect.get(delegate, "view")
+            if (fakeView is View && view != null) {
+                val fakeBig = Reflect.call(fakeView, "getFakeBigIsland")
+                val big = Reflect.call(view, "getBigIslandView")
+                if (fakeBig is View && big is View) {
+                    val translationY = fakeBig.translationY
+                    if (big.translationY != translationY) big.translationY = translationY
+                    if (!loggedSlide) {
+                        loggedSlide = true
+                        IslandLog.i("follow fake slide y=$translationY")
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun onIslandExitTransition(delegate: Any?, source: String) {
+        markAnimating()
+        lastFakeDelegate = WeakReference<Any?>(delegate)
+        logFakeTransition(delegate, source)
+        beginFakeEmptyCapsule()
+        setFakeContentVisible(delegate, false)
+        forceRealIslandLater(delegate!!)
+    }
+
+    private fun markForceArea() {
+        forceAreaUntil = System.currentTimeMillis() + 800
+        IslandLog.i("force island area absolute 800ms")
+    }
+
+    private fun forceRealIsland(delegate: Any?) {
+        try {
+            val view = Reflect.get(delegate, "view")
+            val context = Reflect.contextOf(view)
+            if (view is View && context != null && Cfg.stateActive(Cfg.S_BIG, context)) {
+                var changed = false
+                if (view.visibility != View.VISIBLE) {
+                    Reflect.call(delegate, "setViewVisible", view, View.VISIBLE)
+                    changed = true
+                }
+                val big = Reflect.call(view, "getBigIslandView")
+                if (big is View && big.visibility != View.VISIBLE) {
+                    big.visibility = View.VISIBLE
+                    changed = true
+                }
+                val fake = Reflect.call(view, "getFakeView")
+                if (fake is View && fake.visibility != View.INVISIBLE) {
+                    fake.visibility = View.INVISIBLE
+                }
+                if (changed) IslandLog.i("force real island")
+            }
+        } catch (error: Throwable) {
+            IslandLog.e("forceRealIsland", error)
+        }
+    }
+
+    private fun logFakeTransition(delegate: Any?, source: String) {
+        try {
+            val view = Reflect.get(delegate, "view") ?: return
+            val fakeView = Reflect.call(view, "getFakeView")
+            val fakeBig = if (fakeView is View) Reflect.call(fakeView, "getFakeBigIsland") else null
+            val fakeTx = (fakeView as? View)?.translationX
+            val fakeTy = (fakeView as? View)?.translationY
+            val fakeBigTx = (fakeBig as? View)?.translationX
+            val fakeBigTy = (fakeBig as? View)?.translationY
+            IslandLog.i(
+                "transition $source bigX=${Reflect.getInt(view, "bigIslandX", -1)} " +
+                    "bigW=${Reflect.getInt(view, "bigIslandViewWidth", -1)} " +
+                    "fakeTx=$fakeTx fakeTy=$fakeTy fakeBigTx=$fakeBigTx fakeBigTy=$fakeBigTy",
+            )
+        } catch (error: Throwable) {
+            IslandLog.e("logFakeTransition", error)
+        }
+    }
+
+    private fun containerScheduleUpdate(delegate: Any?) {
+        if (isIslandAnimating()) followFakeSlide(delegate)
+        if (isFakeEmptyCapsule()) setFakeContentVisible(delegate, false)
+        val view = Reflect.get(delegate, "view")
+        if (view != null) applyArtWave(view)
+    }
+
+    private fun bigIslandScheduleUpdate(delegate: Any?) {
+        if (isIslandAnimating()) followFakeSlide(delegate)
+        if (isFakeEmptyCapsule()) setFakeContentVisible(delegate, false)
+        val view = Reflect.get(delegate, "view")
+        if (view != null) applyArtWaveOnTop(view)
+    }
+
+    private fun setAnimating(delegate: Any?, arg: Any?) {
+        val animating = arg is Boolean && arg
+        if (animating) {
+            markAnimating()
+            return
+        }
+        clearAnimating()
+        restoreGatherPivot()
+        setFakeContentVisible(delegate, true)
+        val view = Reflect.get(delegate, "view")
+        if (view != null) reapplyDelayed(view)
+        forceRealIsland(delegate)
+    }
+
+    private fun reapplyDelayed(obj: Any?) {
+        if (obj == null) return
+        reapplyView = WeakReference<Any?>(obj)
+        main.removeCallbacks(reapplyRunnable)
+        main.post(reapplyRunnable)
+        main.postDelayed(reapplyRunnable, 80L)
+        main.postDelayed(reapplyRunnable, 200L)
+        main.postDelayed(reapplyRunnable, 500L)
+    }
+
+    private fun reapplyArrangement(obj: Any?) {
+        if (isIslandAnimating()) {
+            main.postDelayed(reapplyRunnable, 680L)
+            return
+        }
+        val context = Reflect.contextOf(obj) ?: return
+        if (!Cfg.stateActive(Cfg.S_BIG, context)) return
+        var cutoutWidth = Reflect.getInt(obj, "cutoutWidth", Reflect.dp(context, 20))
+        if (cutoutWidth <= 0) cutoutWidth = Reflect.dp(context, 20)
+        val bigX = Cfg.bigX() - cutoutWidth / 2
+        Reflect.setInt(obj, "bigIslandX", bigX)
+        Reflect.setInt(obj, "bigIslandXHasSmallIsland", bigX)
+        val bigY = Cfg.bigY().toFloat()
+        Reflect.setFloat(obj, "cutoutY", bigY)
+        if (Reflect.get(obj, "pendingCutoutY") != null) {
+            Reflect.setFloat(obj, "pendingCutoutY", bigY)
+        }
+        applyArtWave(obj)
+        val expandedView = Reflect.call(obj, "getExpandedView")
+        if (expandedView is View) {
+            val dx = if (Cfg.stateActive(Cfg.S_EXP, context)) Cfg.expDx().toFloat() else 0f
+            if (expandedView.translationX != dx) expandedView.translationX = dx
+        }
+        val smallView = Reflect.call(obj, "getSmallIslandView")
+        if (smallView != null) {
+            applySubIcon(
+                smallView,
+                context,
+                Reflect.call(obj, "hasSmallIsland") as? Boolean ?: false,
+            )
+        }
+    }
+
+    private fun scheduleWindowRefresh(view: View) {
+        main.post { refresh(view) }
+        main.postDelayed({ refresh(view) }, 120L)
+        main.postDelayed({ refresh(view) }, 350L)
+    }
+
+    private fun installConfigListener(view: View) {
+        val previous = lastWindow.get()
+        lastWindow = WeakReference(view)
+        if (previous !== view) {
+            IslandLog.i("config window captured")
+            scheduleWindowRefresh(view)
+        }
+    }
+
+    private fun refresh(view: View) {
+        try {
+            val contentViews = Reflect.get(view, "contentViewList")
+            if (contentViews is List<*>) {
+                for (item in contentViews) {
+                    if (item == null) continue
+                    val context = Reflect.contextOf(item) ?: continue
+                    if (Cfg.stateActive(Cfg.S_BIG, context)) {
+                        val target = targetLeft(context, item)
+                        Reflect.call(item, "setBigIslandX", target)
+                        Reflect.call(item, "setBigIslandXHasSmallIsland", target)
+                        Reflect.call(item, "setCutoutY", Cfg.bigY().toFloat())
+                    } else {
+                        val screenWidth = Reflect.screenWidth(context)
+                        var width = Reflect.callInt(item, "getCurrentBigIslandWidth", false)
+                        if (width <= 0) width = Reflect.callInt(item, "getBigIslandViewWidth")
+                        val x = (screenWidth - width) / 2
+                        Reflect.call(item, "setBigIslandX", x)
+                        Reflect.call(item, "setBigIslandXHasSmallIsland", x)
+                    }
+                    val expandedView = Reflect.call(item, "getExpandedView")
+                    if (expandedView is View) {
+                        val dx = if (Cfg.stateActive(Cfg.S_EXP, context)) Cfg.expDx().toFloat() else 0f
+                        if (expandedView.translationX != dx) expandedView.translationX = dx
+                    }
+                    val smallView = Reflect.call(item, "getSmallIslandView")
+                    if (smallView != null) {
+                        applySubIcon(
+                            smallView,
+                            context,
+                            Reflect.call(item, "hasSmallIsland") as? Boolean ?: false,
+                        )
+                    }
+                    Reflect.call(item, "calculateBigIslandY")
+                    Reflect.call(item, "updateBigIslandLayout")
+                    if (item is View) {
+                        item.requestLayout()
+                        item.invalidate()
+                    }
+                }
+                view.requestLayout()
+                view.invalidate()
+            }
+        } catch (error: Throwable) {
+            IslandLog.e("refresh", error)
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Hook plumbing
+    // ---------------------------------------------------------------------
+
+    private fun numberResult(original: Any?, value: Any): Any {
+        return when (original) {
+            is Float -> (value as Number).toFloat()
+            is Double -> (value as Number).toDouble()
+            is Long -> (value as Number).toLong()
+            is Short -> (value as Number).toShort()
+            is Byte -> (value as Number).toByte()
+            is Int -> (value as Number).toInt()
+            else -> value
+        }
+    }
+
+    private fun targets(cls: Class<*>, name: String, argc: Int): List<Method> =
+        cls.declaredMethods.filter {
+            it.name == name && it.parameterTypes.size == argc && !Modifier.isAbstract(it.modifiers)
+        }
+
+    private fun hookAfter(
+        module: XposedModule,
+        cls: Class<*>,
+        name: String,
+        argc: Int,
+        tag: String,
+        handler: (Chain, Any?) -> Any?,
+    ): Int {
+        var count = 0
+        for (method in targets(cls, name, argc)) {
+            try {
+                method.isAccessible = true
+                module.hook(method)
+                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                    .intercept { chain ->
+                        val result = chain.proceed()
+                        handler(chain, result)
+                    }
+                count++
+            } catch (error: Throwable) {
+                IslandLog.e("hook $tag failed", error)
+            }
+        }
+        logHook(cls, tag, count)
+        return count
+    }
+
+    private fun hookBefore(
+        module: XposedModule,
+        cls: Class<*>,
+        name: String,
+        argc: Int,
+        tag: String,
+        handler: (Chain) -> Any?,
+    ): Int {
+        var count = 0
+        for (method in targets(cls, name, argc)) {
+            try {
+                method.isAccessible = true
+                module.hook(method)
+                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                    .intercept { chain -> handler(chain) }
+                count++
+            } catch (error: Throwable) {
+                IslandLog.e("hook $tag failed", error)
+            }
+        }
+        logHook(cls, tag, count)
+        return count
+    }
+
+    private fun logHook(cls: Class<*>, tag: String, count: Int) {
+        if (count == 0) {
+            IslandLog.i("hook ${cls.simpleName}#$tag -> 0 (method not found)")
+        } else {
+            IslandLog.i("hook ${cls.simpleName}#$tag -> $count")
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Plugin class loader discovery
+    // ---------------------------------------------------------------------
+
+    private fun probeLoader(module: XposedModule, loader: ClassLoader, force: Boolean = false) {
+        if (!force) {
+            synchronized(probedLoaders) {
+                if (loader in probedLoaders) return
+                if (probedLoaders.size >= 256) return
+                probedLoaders += loader
+            }
+        }
+        installIfReady(module, loader)
+    }
+
+    private fun hookPluginFactory(module: XposedModule, loader: ClassLoader) {
+        if (pluginFactoryHooked) return
+        synchronized(this) {
+            if (pluginFactoryHooked) return
+            val factory = try {
+                Class.forName(PLUGIN_FACTORY, false, loader)
+            } catch (_: Throwable) {
+                return
+            }
+            val methods = factory.declaredMethods.filter { it.name == "createPluginContext" }
+            if (methods.isEmpty()) return
+            var hooked = 0
+            for (method in methods) {
+                try {
+                    module.hook(method)
+                        .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                        .intercept { chain ->
+                            val result = chain.proceed()
+                            try {
+                                if (result is Context) {
+                                    val contextLoader = result.classLoader
+                                    if (result.packageName == PLUGIN_PACKAGE ||
+                                        contextLoader != null && canLoadIsland(contextLoader)
+                                    ) {
+                                        installIfReady(module, contextLoader ?: loader)
+                                    }
+                                }
+                            } catch (_: Throwable) {
+                            }
+                            result
+                        }
+                    hooked++
+                } catch (error: Throwable) {
+                    IslandLog.w("plugin factory hook failed", error)
+                }
+            }
+            if (hooked > 0) {
+                pluginFactoryHooked = true
+                IslandLog.i("watching $PLUGIN_FACTORY.createPluginContext ($hooked)")
+            }
+        }
+    }
+
+    private fun canLoadIsland(loader: ClassLoader): Boolean = try {
+        Class.forName(BASE, false, loader)
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun hookClassLoaderConstructors(module: XposedModule, loader: ClassLoader) {
+        if (constructorHooksInstalled) return
+        synchronized(this) {
+            if (constructorHooksInstalled) return
+            constructorHooksInstalled = true
+        }
+        val classLoaderNames = arrayOf(
+            "dalvik.system.BaseDexClassLoader",
+            "dalvik.system.PathClassLoader",
+            "dalvik.system.DexClassLoader",
+            "dalvik.system.DelegateLastClassLoader",
+        )
+        for (name in classLoaderNames) {
+            val clazz = try {
+                Class.forName(name, false, loader)
+            } catch (_: Throwable) {
+                continue
+            }
+            for (constructor in clazz.declaredConstructors) {
+                try {
+                    module.hook(constructor)
+                        .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                        .intercept { chain ->
+                            val created = chain.thisObject as? ClassLoader
+                                ?: return@intercept chain.proceed()
+                            val depths = constructorDepth.get()
+                                ?: IdentityHashMap<ClassLoader, Int>().also { constructorDepth.set(it) }
+                            val depth = depths[created] ?: 0
+                            depths[created] = depth + 1
+                            var completed = false
+                            try {
+                                val result = chain.proceed()
+                                completed = true
+                                result
+                            } finally {
+                                if (depth == 0) depths.remove(created) else depths[created] = depth
+                                if (depths.isEmpty()) constructorDepth.remove()
+                                if (completed && depth == 0) {
+                                    probeLoader(module, created)
+                                }
+                            }
+                        }
+                } catch (_: Throwable) {
+                    // Some constructors are not hookable on every ART build.
+                }
+            }
+        }
+    }
+}

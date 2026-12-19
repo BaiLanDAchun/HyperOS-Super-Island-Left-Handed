@@ -1,0 +1,142 @@
+package com.bailan.islandright.xposed
+
+import android.content.Context
+import android.content.res.Configuration
+import com.bailan.islandright.data.IslandRightContract
+import com.bailan.islandright.data.IslandRightSettings
+
+/**
+ * Immutable snapshot of the whole parameter set. The app updates it through
+ * [IslandRightConfigStore]; the hooks only ever read it.
+ */
+private class LeftIslandSnapshot(
+    val on: Boolean,
+    val x: Int,
+    val y: Int,
+    val bigWidth: Int,
+    val stateOn: BooleanArray,
+    val dx: IntArray,
+    val dy: IntArray,
+)
+
+/**
+ * Runtime parameter state used by the Super Island hooks. Defaults mirror the
+ * reference "left super island" module so the module is left-aligned before the
+ * settings app has ever been opened.
+ */
+object Cfg {
+    const val OFFSET_MIN = IslandRightContract.STATE_OFFSET_MIN
+    const val OFFSET_MAX = IslandRightContract.STATE_OFFSET_MAX
+
+    const val S_BIG = 0
+    const val S_SMALL = 1
+    const val S_SUB = 2
+    const val S_EXP = 3
+    const val S_ART = 4
+    const val S_WAVE = 5
+    const val S_SUB_ICON = 6
+    const val S_DIGIT_ICON = 7
+    const val S_APP_ICON = 8
+
+    val STATE_KEYS = IslandRightContract.STATE_KEYS
+    val STATE_NAMES = IslandRightContract.STATE_NAMES
+
+    @Volatile
+    private var snapshot: LeftIslandSnapshot = fromSettings(IslandRightSettings())
+
+    fun apply(settings: IslandRightSettings) {
+        snapshot = fromSettings(settings)
+    }
+
+    private fun fromSettings(settings: IslandRightSettings): LeftIslandSnapshot {
+        val normalized = settings.normalized()
+        val enabled = BooleanArray(IslandRightContract.STATE_KEYS.size)
+        val dx = IntArray(IslandRightContract.STATE_KEYS.size)
+        val dy = IntArray(IslandRightContract.STATE_KEYS.size)
+        IslandRightContract.STATE_KEYS.forEachIndexed { index, _ ->
+            val state = normalized.state(index)
+            // The sub island follows the big island; the reference module never
+            // applies its own offsets either.
+            enabled[index] = index != S_SUB && state.enabled
+            dx[index] = state.dx.coerceIn(OFFSET_MIN, OFFSET_MAX)
+            dy[index] = state.dy.coerceIn(OFFSET_MIN, OFFSET_MAX)
+        }
+        return LeftIslandSnapshot(
+            on = normalized.enabled,
+            x = normalized.anchorX,
+            y = normalized.anchorY,
+            bigWidth = normalized.bigWidth,
+            stateOn = enabled,
+            dx = dx,
+            dy = dy,
+        )
+    }
+
+    fun on(): Boolean = snapshot.on
+
+    fun logEnabled(): Boolean = false
+
+    fun centerX(): Int = snapshot.x
+
+    fun centerY(): Int = snapshot.y
+
+    /** Big-island width in dp; 0 means the system default. */
+    fun bigWidth(): Int = snapshot.bigWidth
+
+    fun stateOn(i: Int): Boolean {
+        val current = snapshot
+        return i >= 0 && i < current.stateOn.size && current.stateOn[i]
+    }
+
+    fun defaultDx(i: Int): Int = IslandRightContract.defaultDx(i)
+
+    fun defaultDy(i: Int): Int = IslandRightContract.defaultDy(i)
+
+    fun offsetX(i: Int): Int = snapshot.dx.getOrElse(i) { 0 }
+
+    fun offsetY(i: Int): Int = snapshot.dy.getOrElse(i) { 0 }
+
+    fun bigX(): Int = snapshot.x + offsetX(S_BIG)
+
+    fun bigY(): Int = snapshot.y + offsetY(S_BIG)
+
+    fun smallX(): Int = snapshot.x + offsetX(S_SMALL)
+
+    fun smallY(): Int = snapshot.y + offsetY(S_SMALL)
+
+    fun subDx(): Int = offsetX(S_SUB)
+
+    fun subDy(): Int = offsetY(S_SUB)
+
+    fun appIconDx(): Int = offsetX(S_APP_ICON)
+
+    fun appIconDy(): Int = offsetY(S_APP_ICON)
+
+    fun expDx(): Int = offsetX(S_EXP)
+
+    fun expDy(): Int = offsetY(S_EXP)
+
+    fun subIconDx(): Int = offsetX(S_SUB_ICON)
+
+    fun subIconDy(): Int = offsetY(S_SUB_ICON)
+
+    fun digitIconDx(): Int = offsetX(S_DIGIT_ICON)
+
+    fun digitIconDy(): Int = offsetY(S_DIGIT_ICON)
+
+    fun artDx(): Int = offsetX(S_ART)
+
+    fun artDy(): Int = offsetY(S_ART)
+
+    fun waveDx(): Int = offsetX(S_WAVE)
+
+    fun waveDy(): Int = offsetY(S_WAVE)
+
+    fun portrait(context: Context?): Boolean =
+        context == null ||
+            context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+
+    fun active(context: Context?): Boolean = snapshot.on && portrait(context)
+
+    fun stateActive(i: Int, context: Context?): Boolean = active(context) && stateOn(i)
+}

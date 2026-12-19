@@ -1,0 +1,32 @@
+# Gradle / Kotlin
+.gradle/
+.kotlin/
+build/
+app/build/
+.cxx/
+*.hprof
+*.log
+local.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.fleet/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local analysis, reference APK/source and test recordings
+.inspect/
+
+# Build output kept locally; publish APKs as GitHub Release assets
+dist/
+
+# Signing material (never commit)
+keystore.properties
+keystore/
+*.jks
+*.keystore
+*.p12

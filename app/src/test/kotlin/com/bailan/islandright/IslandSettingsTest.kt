@@ -1,0 +1,113 @@
+package com.bailan.islandright
+
+import com.bailan.islandright.data.IslandRightContract
+import com.bailan.islandright.data.IslandRightSettings
+import com.bailan.islandright.data.IslandStateSettings
+import com.bailan.islandright.xposed.Cfg
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class IslandSettingsTest {
+
+    @Test
+    fun defaultsMirrorReferenceModule() {
+        val settings = IslandRightSettings()
+        assertEquals(82, settings.anchorX)
+        assertEquals(60, settings.anchorY)
+        assertEquals(0, settings.state(0).dx)
+        assertEquals(54, settings.state(4).dx)
+        assertEquals(-187, settings.state(5).dx)
+        assertEquals(4, settings.state(8).dx)
+        assertEquals(0, settings.state(8).dy)
+        assertFalse(settings.state(2).enabled)
+        assertTrue(settings.state(0).enabled)
+    }
+
+    @Test
+    fun normalizedClampsBaseAndOffsets() {
+        val settings = IslandRightSettings(
+            anchorX = 9999,
+            anchorY = -20,
+            states = mapOf(
+                IslandRightContract.STATE_BIG to IslandStateSettings("big", true, 999, -999),
+            ),
+        ).normalized()
+
+        assertEquals(IslandRightContract.MAX_ANCHOR_X, settings.anchorX)
+        assertEquals(IslandRightContract.MIN_ANCHOR_Y, settings.anchorY)
+        assertEquals(IslandRightContract.STATE_OFFSET_MAX, settings.state(0).dx)
+        assertEquals(IslandRightContract.STATE_OFFSET_MIN, settings.state(0).dy)
+        // Missing states are filled with the built-in defaults.
+        assertEquals(54, settings.state(4).dx)
+    }
+
+    @Test
+    fun subIslandNeverGetsItsOwnOffsets() {
+        val settings = IslandRightSettings().withState(
+            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_SUB),
+            IslandStateSettings("sub", true, 120, 80),
+        )
+        Cfg.apply(settings)
+
+        assertFalse(Cfg.stateOn(2))
+        assertEquals(120, Cfg.subDx())
+        assertEquals(80, Cfg.subDy())
+    }
+
+    @Test
+    fun cfgUsesAbsoluteStateOffsets() {
+        val settings = IslandRightSettings().withState(
+            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_ART),
+            IslandStateSettings("art", true, 10, -5),
+        ).withState(
+            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_BIG),
+            IslandStateSettings("big", true, 7, 9),
+        )
+        Cfg.apply(settings)
+
+        assertEquals(89, Cfg.bigX())
+        assertEquals(69, Cfg.bigY())
+        assertEquals(10, Cfg.artDx())
+        assertEquals(-5, Cfg.artDy())
+    }
+
+    @Test
+    fun normalizedClampsBigWidth() {
+        assertEquals(
+            IslandRightContract.DEFAULT_BIG_WIDTH,
+            IslandRightSettings(bigWidth = -5).normalized().bigWidth,
+        )
+        assertEquals(
+            IslandRightContract.MIN_BIG_WIDTH,
+            IslandRightSettings(bigWidth = 10).normalized().bigWidth,
+        )
+        assertEquals(
+            IslandRightContract.MAX_BIG_WIDTH,
+            IslandRightSettings(bigWidth = 9999).normalized().bigWidth,
+        )
+        assertEquals(200, IslandRightSettings(bigWidth = 200).normalized().bigWidth)
+    }
+
+    @Test
+    fun cfgExposesBigWidth() {
+        Cfg.apply(IslandRightSettings(bigWidth = 200))
+        assertEquals(200, Cfg.bigWidth())
+    }
+
+    @Test
+    fun effectiveEnabledRespectsGlobalAndPerStateSwitches() {
+        val off = IslandRightSettings(enabled = false)
+        assertFalse(off.effectiveEnabled(0))
+
+        val on = IslandRightSettings()
+        assertTrue(on.effectiveEnabled(0))
+        assertFalse(on.effectiveEnabled(2))
+        val withArtOff = on.withState(
+            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_ART),
+            on.state(4).copy(enabled = false),
+        )
+        assertFalse(withArtOff.effectiveEnabled(4))
+    }
+}
