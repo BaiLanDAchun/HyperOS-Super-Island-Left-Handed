@@ -31,21 +31,6 @@
 
 > 副岛（主岛右侧的第二个胶囊）固定跟随大岛，与原版一样不单独提供滑杆。
 
-## 安装
-
-1. 确认手机已安装支持 libxposed API 101/102 的 LSPosed，并且系统超级岛功能已开启。
-2. 从 GitHub Releases 下载并安装最新 APK。
-3. 打开 LSPosed 管理器 → 模块 → 启用 **灵动岛左置**（模块列表只显示应用名，不显示描述小字）。
-4. 在 LSPosed 中勾选 **系统界面（com.android.systemui）** 和 **设置（com.android.settings）**；设置用于在「通知与状态栏」中添加入口。
-5. 重启手机（首次安装/更新模块必须重启；仅重启系统界面不会重新加载模块）。
-6. 打开「灵动岛左置」调整参数。多数参数会实时生效；少数动画形态可能需要重启系统界面。
-
-## 发布
-
-仓库只提交源码，不提交 APK 二进制。发布时在 GitHub 页面创建 Release，并把本地构建的 APK 作为 Release 附件上传；SHA256 校验文件可随附件一起发布。
-
-发布新版本时，请同步修改 `gradle.properties` 中的 `appVersionName` / `appVersionCode` 并更新版本说明。
-
 ## 兼容性
 
 | 项目 | 状态 |
@@ -64,27 +49,6 @@
 - 秒表焦点通知在状态栏左侧显示，状态栏时间右移。
 
 > 实机测试时若多次强制结束系统界面，LSPosed 可能进入安全模式（所有模块暂时失效）。重启手机即可退出；如怀疑某个模块导致崩溃，可在 LSPosed 管理器中先禁用该模块再重启。
-
-## 实现要点
-
-- 原版「左超级岛」的坐标模型：`targetLeft = bigIslandX - cutoutWidth / 2`，`bigIslandX = X锚点 + 大岛X偏移`。
-- 自定义参数以原版默认值为 0 点，滑杆显示相对值；Hook 内部使用绝对偏移（`默认值 + 相对值`）。
-- 参数文件格式：
-
-```json
-{
-  "format": "left-island-params",
-  "version": 1,
-  "on": true,
-  "x": 82,
-  "y": 60,
-  "states": [
-    { "key": "big", "name": "大岛", "on": true, "dx": 0, "dy": 0 }
-  ]
-}
-```
-
-- 配置通过 LSPosed RemotePreferences 下发；Hook 侧对连续写入做 80ms 合并，只刷新一次窗口。
 
 ## 目录
 
