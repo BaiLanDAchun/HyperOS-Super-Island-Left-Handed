@@ -36,7 +36,7 @@
 1. 确认手机已安装支持 libxposed API 101/102 的 LSPosed，并且系统超级岛功能已开启。
 2. 从 GitHub Releases 下载并安装最新 APK。
 3. 打开 LSPosed 管理器 → 模块 → 启用 **灵动岛左置**（模块列表只显示应用名，不显示描述小字）。
-4. 作用域勾选 **系统界面（com.android.systemui）** 和 **设置（com.android.settings）**；设置作用域用于在「通知与状态栏」中添加入口。
+4. 在 LSPosed 中勾选 **系统界面（com.android.systemui）** 和 **设置（com.android.settings）**；设置用于在「通知与状态栏」中添加入口。
 5. 重启手机（首次安装/更新模块必须重启；仅重启系统界面不会重新加载模块）。
 6. 打开「灵动岛左置」调整参数。多数参数会实时生效；少数动画形态可能需要重启系统界面。
 
@@ -50,12 +50,12 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 小米10系列 | 按参考版同一插件接口适配；真机验证机型：10S（M2102J2SC） |
+| 小米10系列 | 按原版同一插件接口适配；真机验证机型：10S（M2102J2SC） |
 | 小米10S（M2102J2SC） | 真机验证：HyperOS 3.0.15.0.WPACNXM / Android 16 |
 | 系统界面插件 `17.0.3.58.0` | 已核对 Hook 点，默认左置与状态栏避让在真机生效 |
-| HyperOS 4 插件 `18.4.3.7.0` | 接口与 Hook 已按参考版保留，未在真机验证 |
+| HyperOS 4 插件 `18.4.3.7.0` | 接口与 Hook 已按原版保留，未在真机验证 |
 | 平板 / 折叠屏 / Flip 小屏 | 自动跳过 |
-| 展开态 / 媒体 / 功能岛 | 按参考版逻辑实现；不同系统版本建议实机验证 |
+| 展开态 / 媒体 / 功能岛 | 按原版逻辑实现；不同系统版本建议实机验证 |
 
 ### 真机验证记录（1.1.0）
 
@@ -67,7 +67,7 @@
 
 ## 实现要点
 
-- 参考版「左超级岛」的坐标模型：`targetLeft = bigIslandX - cutoutWidth / 2`，`bigIslandX = X锚点 + 大岛X偏移`。
+- 原版「左超级岛」的坐标模型：`targetLeft = bigIslandX - cutoutWidth / 2`，`bigIslandX = X锚点 + 大岛X偏移`。
 - 自定义参数以原版默认值为 0 点，滑杆显示相对值；Hook 内部使用绝对偏移（`默认值 + 相对值`）。
 - 参数文件格式：
 
@@ -107,7 +107,7 @@ app/src/main/kotlin/com/bailan/islandright/
 └── xposed/
     ├── Cfg.kt                        # Hook 侧参数快照
     ├── Reflect.kt                    # 私有 API 反射工具
-    ├── IslandHooks.kt                # 岛屿 Hook（参考版移植）
+    ├── IslandHooks.kt                # 岛屿 Hook（原版移植）
     ├── StatusBarHooks.kt             # 状态栏左侧内容避让
     ├── SettingsHooks.kt              # 系统设置入口
     ├── IslandLog.kt
