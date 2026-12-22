@@ -88,6 +88,12 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
                     ?: IslandRightContract.DEFAULT_ANCHOR_Y,
                 bigWidth = (values[IslandRightContract.KEY_BIG_WIDTH] as? Number)?.toInt()
                     ?: IslandRightContract.DEFAULT_BIG_WIDTH,
+                customRetractCenter = values[IslandRightContract.KEY_CUSTOM_RETRACT_CENTER] as? Boolean
+                    ?: IslandRightContract.DEFAULT_CUSTOM_RETRACT_CENTER,
+                retractCenterX = (values[IslandRightContract.KEY_RETRACT_CENTER_X] as? Number)?.toInt()
+                    ?: IslandRightContract.DEFAULT_RETRACT_CENTER_X,
+                retractCenterY = (values[IslandRightContract.KEY_RETRACT_CENTER_Y] as? Number)?.toInt()
+                    ?: IslandRightContract.DEFAULT_RETRACT_CENTER_Y,
                 states = states,
             ).normalized()
 
@@ -98,6 +104,9 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
             editor.putInt(IslandRightContract.KEY_ANCHOR_X, settings.anchorX)
             editor.putInt(IslandRightContract.KEY_ANCHOR_Y, settings.anchorY)
             editor.putInt(IslandRightContract.KEY_BIG_WIDTH, settings.bigWidth)
+            editor.putBoolean(IslandRightContract.KEY_CUSTOM_RETRACT_CENTER, settings.customRetractCenter)
+            editor.putInt(IslandRightContract.KEY_RETRACT_CENTER_X, settings.retractCenterX)
+            editor.putInt(IslandRightContract.KEY_RETRACT_CENTER_Y, settings.retractCenterY)
             editor.putBoolean(IslandRightContract.KEY_LOG, false)
             IslandRightContract.STATE_KEYS.forEachIndexed { index, key ->
                 val state = settings.state(index)
@@ -121,6 +130,9 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
             add(IslandRightContract.KEY_ANCHOR_X)
             add(IslandRightContract.KEY_ANCHOR_Y)
             add(IslandRightContract.KEY_BIG_WIDTH)
+            add(IslandRightContract.KEY_CUSTOM_RETRACT_CENTER)
+            add(IslandRightContract.KEY_RETRACT_CENTER_X)
+            add(IslandRightContract.KEY_RETRACT_CENTER_Y)
             add(IslandRightContract.KEY_LOG)
             addAll(IslandRightContract.STATE_KEYS.flatMap { key ->
                 listOf(

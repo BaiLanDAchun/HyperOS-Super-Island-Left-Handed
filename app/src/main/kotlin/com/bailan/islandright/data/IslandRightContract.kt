@@ -16,6 +16,9 @@ object IslandRightContract {
     const val KEY_ANCHOR_Y = "y"
     const val KEY_LOG = "log"
     const val KEY_BIG_WIDTH = "big_width"
+    const val KEY_CUSTOM_RETRACT_CENTER = "custom_retract_center"
+    const val KEY_RETRACT_CENTER_X = "retract_x"
+    const val KEY_RETRACT_CENTER_Y = "retract_y"
 
     /** Local-only preference; not part of the exported island parameter JSON. */
     const val KEY_HIDE_LAUNCHER = "hide_launcher"
@@ -33,6 +36,15 @@ object IslandRightContract {
     const val MAX_ANCHOR_X = 500
     const val MIN_ANCHOR_Y = 0
     const val MAX_ANCHOR_Y = 300
+
+    /** A negative retract-center value means "follow the current anchor". */
+    const val DEFAULT_CUSTOM_RETRACT_CENTER = false
+    const val DEFAULT_RETRACT_CENTER_X = -1
+    const val DEFAULT_RETRACT_CENTER_Y = -1
+    const val MIN_RETRACT_CENTER_X = 0
+    const val MAX_RETRACT_CENTER_X = 500
+    const val MIN_RETRACT_CENTER_Y = 0
+    const val MAX_RETRACT_CENTER_Y = 300
 
     /** Sliders are relative to the built-in default and use the same limits. */
     const val STATE_OFFSET_MIN = -300
@@ -120,6 +132,9 @@ data class IslandRightSettings(
     val anchorX: Int = IslandRightContract.DEFAULT_ANCHOR_X,
     val anchorY: Int = IslandRightContract.DEFAULT_ANCHOR_Y,
     val bigWidth: Int = IslandRightContract.DEFAULT_BIG_WIDTH,
+    val customRetractCenter: Boolean = IslandRightContract.DEFAULT_CUSTOM_RETRACT_CENTER,
+    val retractCenterX: Int = IslandRightContract.DEFAULT_RETRACT_CENTER_X,
+    val retractCenterY: Int = IslandRightContract.DEFAULT_RETRACT_CENTER_Y,
     val states: Map<String, IslandStateSettings> = defaultStates(),
 ) {
     fun state(index: Int): IslandStateSettings =
@@ -166,6 +181,22 @@ data class IslandRightSettings(
                     IslandRightContract.MIN_BIG_WIDTH,
                     IslandRightContract.MAX_BIG_WIDTH,
                 )
+            },
+            retractCenterX = if (retractCenterX >= 0) {
+                retractCenterX.coerceIn(
+                    IslandRightContract.MIN_RETRACT_CENTER_X,
+                    IslandRightContract.MAX_RETRACT_CENTER_X,
+                )
+            } else {
+                IslandRightContract.DEFAULT_RETRACT_CENTER_X
+            },
+            retractCenterY = if (retractCenterY >= 0) {
+                retractCenterY.coerceIn(
+                    IslandRightContract.MIN_RETRACT_CENTER_Y,
+                    IslandRightContract.MAX_RETRACT_CENTER_Y,
+                )
+            } else {
+                IslandRightContract.DEFAULT_RETRACT_CENTER_Y
             },
             states = normalizedStates,
         )

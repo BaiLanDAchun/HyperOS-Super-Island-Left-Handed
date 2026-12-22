@@ -14,6 +14,9 @@ private class LeftIslandSnapshot(
     val x: Int,
     val y: Int,
     val bigWidth: Int,
+    val customRetractCenter: Boolean,
+    val retractCenterX: Int,
+    val retractCenterY: Int,
     val stateOn: BooleanArray,
     val dx: IntArray,
     val dy: IntArray,
@@ -66,6 +69,9 @@ object Cfg {
             x = normalized.anchorX,
             y = normalized.anchorY,
             bigWidth = normalized.bigWidth,
+            customRetractCenter = normalized.customRetractCenter,
+            retractCenterX = normalized.retractCenterX,
+            retractCenterY = normalized.retractCenterY,
             stateOn = enabled,
             dx = dx,
             dy = dy,
@@ -79,6 +85,24 @@ object Cfg {
     fun centerX(): Int = snapshot.x
 
     fun centerY(): Int = snapshot.y
+
+    fun retractCenterX(): Int {
+        val current = snapshot
+        return if (current.customRetractCenter && current.retractCenterX >= 0) {
+            current.retractCenterX
+        } else {
+            current.x
+        }
+    }
+
+    fun retractCenterY(): Int {
+        val current = snapshot
+        return if (current.customRetractCenter && current.retractCenterY >= 0) {
+            current.retractCenterY
+        } else {
+            current.y
+        }
+    }
 
     /** Big-island width in dp; 0 means the system default. */
     fun bigWidth(): Int = snapshot.bigWidth

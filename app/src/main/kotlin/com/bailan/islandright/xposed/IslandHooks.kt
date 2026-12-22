@@ -91,6 +91,9 @@ object IslandHooks {
     private var gatherPivotView = WeakReference<View>(null)
     private var gatherPivotX = 0f
     private var gatherPivotY = 0f
+
+    @Volatile
+    private var gatherScaleTargetApplied = false
     private var lastWindow = WeakReference<View>(null)
     private var lastFakeDelegate = WeakReference<Any?>(null)
     private var reapplyView = WeakReference<Any?>(null)
@@ -275,11 +278,11 @@ object IslandHooks {
             hookAfter(module, delegate, "getCutoutLeft", 0, "getCutoutLeft") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
                 if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
-                    // Collapse/expand to a single pixel at the calibrated
-                    // camera center. The point is hidden inside the physical
-                    // cutout, so the pill appears to retract behind the hole
-                    // instead of fading out while still visible.
-                    numberResult(result, Cfg.centerX() - 0.5f)
+                    // Collapse/expand to a single pixel at the configured
+                    // retract center (the camera center by default). The point
+                    // can be hidden inside the physical cutout, so the pill
+                    // appears to retract behind the hole.
+                    numberResult(result, Cfg.retractCenterX() - 0.5f)
                 } else {
                     result
                 }
@@ -322,15 +325,21 @@ object IslandHooks {
                 onIslandExitTransition(chain.thisObject, "appExpanded->big")
                 result
             }
+            hookBefore(module, delegate, "fakeViewToBigIsland", 2, "resetFakeViewToBigIsland") { chain ->
+                resetBigIslandContentTransform(chain.thisObject)
+                chain.proceed()
+            }
             hookAfter(module, delegate, "fakeViewToBigIsland", 2, "fakeViewToBigIsland") { chain, result ->
                 onIslandExitTransition(chain.thisObject, "fake->big")
                 result
             }
             hookBefore(module, delegate, "hiddenToBigIslandAnimation", 1, "hiddenToBigIslandAnimation") { chain ->
+                resetBigIslandContentTransform(chain.thisObject)
                 markForceArea()
                 chain.proceed()
             }
             hookBefore(module, delegate, "initToBigIslandAnimation", 1, "initToBigIslandAnimation") { chain ->
+                resetBigIslandContentTransform(chain.thisObject)
                 markForceArea()
                 chain.proceed()
             }
@@ -341,9 +350,9 @@ object IslandHooks {
             hookAfter(module, delegate, "getCutoutTop", 0, "getCutoutTop") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
                 if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
-                    // Keep the final point at the camera center rather than
-                    // following the big-island Y offset.
-                    numberResult(result, Cfg.centerY() - 0.5f)
+                    // Keep the final point at the configured retract center
+                    // rather than following the big-island Y offset.
+                    numberResult(result, Cfg.retractCenterY() - 0.5f)
                 } else {
                     result
                 }
@@ -352,7 +361,7 @@ object IslandHooks {
                 val view = Reflect.get(chain.thisObject, "view")
                 if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
                     // Right edge of a 1 px dot centred on the camera hole.
-                    numberResult(result, Cfg.centerX() + 0.5f)
+                    numberResult(result, Cfg.retractCenterX() + 0.5f)
                 } else {
                     result
                 }
@@ -361,7 +370,7 @@ object IslandHooks {
                 val view = Reflect.get(chain.thisObject, "view")
                 if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
                     // Bottom edge of a 1 px dot centred on the camera hole.
-                    numberResult(result, Cfg.centerY() + 0.5f)
+                    numberResult(result, Cfg.retractCenterY() + 0.5f)
                 } else {
                     result
                 }
@@ -738,6 +747,7 @@ object IslandHooks {
 
     private fun beginIslandHide() {
         islandHideDepth.set((islandHideDepth.get() ?: 0) + 1)
+        gatherScaleTargetApplied = true
     }
 
     private fun endIslandHide() {
@@ -808,6 +818,7 @@ object IslandHooks {
             }
             bigIslandScaleProperty?.let {
                 Reflect.call(state, "add", it, targetScale, longArrayOf())
+                gatherScaleTargetApplied = true
             }
             prepareGatherPivot(view)
             IslandLog.i("island retract gathers content to hole scale=$targetScale")
@@ -817,11 +828,28 @@ object IslandHooks {
     }
 
     /**
-     * Scale the big-island content around the camera hole instead of only
-     * clipping the background from one side. With the background clip and
-     * this scale on the same spring, the pill and its content converge
-     * radially onto the 1 px dot behind the hole.
+     * Scale the big-island content around the configured retract center
+     * instead of only clipping the background from one side. With the
+     * background clip and this scale on the same spring, the pill and its
+     * content converge radially onto the 1 px dot.
      */
+    private fun resetBigIslandContentTransform(delegate: Any?) {
+        try {
+            val view = Reflect.get(delegate, "view") ?: return
+            val bigView = Reflect.call(view, "getBigIslandView") as? View ?: return
+            if (bigView.scaleX != 1f) bigView.scaleX = 1f
+            if (bigView.scaleY != 1f) bigView.scaleY = 1f
+            if (bigView.alpha != 1f) bigView.alpha = 1f
+            Reflect.setFloat(delegate, "bigIslandScale", 1f)
+            Reflect.setFloat(delegate, "bigIslandAlpha", 1f)
+            Reflect.setFloat(delegate, "bigIslandBlur", 0f)
+            gatherScaleTargetApplied = false
+            IslandLog.i("reset big content transform")
+        } catch (error: Throwable) {
+            IslandLog.e("reset big content transform failed", error)
+        }
+    }
+
     private fun prepareGatherPivot(view: Any?) {
         val bigView = Reflect.call(view, "getBigIslandView") as? View ?: return
         if (gatherPivotView.get() !== bigView) {
@@ -829,8 +857,8 @@ object IslandHooks {
             gatherPivotY = bigView.pivotY
             gatherPivotView = WeakReference(bigView)
         }
-        bigView.pivotX = (Cfg.centerX() - bigView.left).toFloat()
-        bigView.pivotY = (Cfg.centerY() - bigView.top).toFloat()
+        bigView.pivotX = (Cfg.retractCenterX() - bigView.left).toFloat()
+        bigView.pivotY = (Cfg.retractCenterY() - bigView.top).toFloat()
     }
 
     private fun restoreGatherPivot() {
@@ -1285,6 +1313,19 @@ object IslandHooks {
     }
 
     private fun bigIslandScheduleUpdate(delegate: Any?) {
+        if (!gatherScaleTargetApplied) {
+            val scheduledView = Reflect.get(delegate, "view")
+            val scheduledBig = if (scheduledView != null) {
+                Reflect.call(scheduledView, "getBigIslandView") as? View
+            } else {
+                null
+            }
+            if (scheduledBig != null &&
+                (scheduledBig.scaleX < 0.999f || scheduledBig.scaleY < 0.999f)
+            ) {
+                resetBigIslandContentTransform(delegate)
+            }
+        }
         if (isIslandAnimating()) followFakeSlide(delegate)
         if (isFakeEmptyCapsule()) setFakeContentVisible(delegate, false)
         val view = Reflect.get(delegate, "view")
@@ -1299,6 +1340,12 @@ object IslandHooks {
         }
         clearAnimating()
         restoreGatherPivot()
+        if (gatherScaleTargetApplied) {
+            gatherScaleTargetApplied = false
+            main.postDelayed({
+                if (!isIslandAnimating()) resetBigIslandContentTransform(delegate)
+            }, 100L)
+        }
         setFakeContentVisible(delegate, true)
         val view = Reflect.get(delegate, "view")
         if (view != null) reapplyDelayed(view)
