@@ -499,6 +499,13 @@ object IslandHooks {
         }
         val fakeAnimator = Reflect.cls("miui.systemui.dynamicisland.anim.ui.animator.FakeViewAnimator", loader)
         if (fakeAnimator != null) {
+            hookBefore(module, fakeAnimator, "fakeViewToBigIsland", 2, "os4 reset fakeViewToBigIsland") { chain ->
+                val delegate = Reflect.get(chain.thisObject, "delegate")
+                if (delegate != null) {
+                    resetBigIslandContentTransform(delegate)
+                }
+                chain.proceed()
+            }
             hookAfter(module, fakeAnimator, "fakeViewToBigIsland", 2, "os4 fakeViewToBigIsland") { chain, result ->
                 val delegate = Reflect.get(chain.thisObject, "delegate")
                 if (delegate != null) {
@@ -827,12 +834,7 @@ object IslandHooks {
         }
     }
 
-    /**
-     * Scale the big-island content around the configured retract center
-     * instead of only clipping the background from one side. With the
-     * background clip and this scale on the same spring, the pill and its
-     * content converge radially onto the 1 px dot.
-     */
+    /** Reset the content transform left behind by a gather retract. */
     private fun resetBigIslandContentTransform(delegate: Any?) {
         try {
             val view = Reflect.get(delegate, "view") ?: return
@@ -850,6 +852,12 @@ object IslandHooks {
         }
     }
 
+    /**
+     * Scale the big-island content around the configured retract center
+     * instead of only clipping the background from one side. With the
+     * background clip and this scale on the same spring, the pill and its
+     * content converge radially onto the 1 px dot.
+     */
     private fun prepareGatherPivot(view: Any?) {
         val bigView = Reflect.call(view, "getBigIslandView") as? View ?: return
         if (gatherPivotView.get() !== bigView) {
@@ -1175,10 +1183,17 @@ object IslandHooks {
 
     private fun isFakeEmptyCapsule(): Boolean = System.currentTimeMillis() < fakeEmptyUntil
 
-    private fun forceRealIslandLater(obj: Any) {
+    private fun forceRealIslandLater(obj: Any, attempt: Int = 0) {
         main.postDelayed({
-            if (!isIslandAnimating()) forceRealIsland(obj)
-        }, 520L)
+            if (isIslandAnimating() && attempt < 8) {
+                // onIslandExitTransition marks a 600 ms animation window, so a
+                // single 520 ms callback would always be skipped and could
+                // leave the fake capsule on screen with its content hidden.
+                forceRealIslandLater(obj, attempt + 1)
+            } else {
+                forceRealIsland(obj)
+            }
+        }, if (attempt == 0) 650L else 150L)
     }
 
     private fun fakeFromDelegate(delegate: Any?): Any? {
