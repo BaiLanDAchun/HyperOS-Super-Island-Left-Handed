@@ -277,7 +277,7 @@ object IslandHooks {
             }
             hookAfter(module, delegate, "getCutoutLeft", 0, "getCutoutLeft") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
-                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) && gatherScaleTargetApplied) {
                     // Collapse/expand to a single pixel at the configured
                     // retract center (the camera center by default). The point
                     // can be hidden inside the physical cutout, so the pill
@@ -349,7 +349,7 @@ object IslandHooks {
             }
             hookAfter(module, delegate, "getCutoutTop", 0, "getCutoutTop") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
-                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) && gatherScaleTargetApplied) {
                     // Keep the final point at the configured retract center
                     // rather than following the big-island Y offset.
                     numberResult(result, Cfg.retractCenterY() - 0.5f)
@@ -359,7 +359,7 @@ object IslandHooks {
             }
             hookAfter(module, delegate, "getCutoutWidth", 0, "getCutoutWidth") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
-                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) && gatherScaleTargetApplied) {
                     // Right edge of a 1 px dot centred on the camera hole.
                     numberResult(result, Cfg.retractCenterX() + 0.5f)
                 } else {
@@ -368,7 +368,7 @@ object IslandHooks {
             }
             hookAfter(module, delegate, "getCutoutHeight", 0, "getCutoutHeight") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
-                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view))) {
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) && gatherScaleTargetApplied) {
                     // Bottom edge of a 1 px dot centred on the camera hole.
                     numberResult(result, Cfg.retractCenterY() + 0.5f)
                 } else {
