@@ -1320,13 +1320,13 @@ object IslandHooks {
         scheduleBigTranslationReset(delegate)
         val view = Reflect.get(delegate, "view")
         if (view != null && isMediaIsland(view) && bigIslandContentReady(view)) {
-            // Keep the fake app-close surface visible for its transition, but
-            // replace the moving fake island preview with the real, settled
-            // island content as soon as the real content exists.
+            // Keep the app-close animation visible, but hide the fake island
+            // preview. Let the system finish the animation and show the real
+            // island at its normal completion point instead of popping the
+            // real capsule in before the transition has finished.
             resetBigIslandContentTransform(delegate)
             setFakeContentVisible(delegate, false)
-            showRealIsland(delegate)
-            IslandLog.i("promote real island content")
+            IslandLog.i("hide fake island preview during exit animation")
         }
     }
 
@@ -1337,21 +1337,6 @@ object IslandHooks {
             left != null && right != null && left.childCount > 0 && right.childCount > 0
         } catch (_: Throwable) {
             false
-        }
-    }
-
-    private fun showRealIsland(delegate: Any?) {
-        try {
-            val view = Reflect.get(delegate, "view") as? View ?: return
-            if (view.visibility != View.VISIBLE) {
-                Reflect.call(delegate, "setViewVisible", view, View.VISIBLE)
-            }
-            val big = Reflect.call(view, "getBigIslandView") as? View
-            if (big != null && big.visibility != View.VISIBLE) {
-                big.visibility = View.VISIBLE
-            }
-        } catch (error: Throwable) {
-            IslandLog.e("show real island", error)
         }
     }
 
