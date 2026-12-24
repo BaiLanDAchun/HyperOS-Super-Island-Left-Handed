@@ -72,22 +72,6 @@ object IslandHooks {
     private val main = Handler(Looper.getMainLooper())
     private val digitIsland = WeakHashMap<View, Boolean>()
     private val subIconApplied = WeakHashMap<View, Boolean>()
-
-    /**
-     * Media content views and their final offsets, captured while the media
-     * island is visible. The app-close transition can then reuse them instead
-     * of resolving the template and offsets again at the island's destination.
-     */
-    private class MediaTargets(
-        val left: WeakReference<View>?,
-        val right: WeakReference<View>?,
-        val artDx: Float,
-        val artDy: Float,
-        val waveDx: Float,
-        val waveDy: Float,
-    )
-
-    private val mediaTargets = WeakHashMap<View, MediaTargets>()
     private val softenedHideAlphaDelegates: MutableSet<Any> =
         java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(WeakHashMap()))
     private val islandHideDepth = ThreadLocal<Int>()
@@ -323,7 +307,6 @@ object IslandHooks {
             hookAfter(module, delegate, "bigIslandToExpandedAnimation", 1, "bigIslandToExpandedAnimation") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
                 if (view != null) {
-                    preloadMediaTargets(view)
                     IslandLog.i("bigIslandToExpanded reapply")
                     reapplyDelayed(view)
                 }
@@ -332,7 +315,6 @@ object IslandHooks {
             hookAfter(module, delegate, "expandedToBigIslandAnimation", 1, "expandedToBigIslandAnimation") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
                 if (view != null) {
-                    preloadMediaTargets(view)
                     IslandLog.i("expandedToBigIsland reapply")
                     reapplyDelayed(view)
                 }
@@ -349,7 +331,7 @@ object IslandHooks {
                 val view = chain.args.getOrNull(0)
                 if (view != null) {
                     resetBigIslandContentTransform(chain.thisObject)
-                    if (!applyCachedMediaOffsets(view)) applyRealMediaOffsets(view)
+                    applyRealMediaOffsets(view)
                     setFakeContentVisible(chain.thisObject, false)
                 }
                 chain.proceed()
@@ -367,18 +349,10 @@ object IslandHooks {
                 markForceArea()
                 chain.proceed()
             }
-            hookAfter(module, delegate, "hiddenToBigIslandAnimation", 1, "preloadHiddenToBigIsland") { chain, result ->
-                preloadMediaTargets(Reflect.get(chain.thisObject, "view"))
-                result
-            }
             hookBefore(module, delegate, "initToBigIslandAnimation", 1, "initToBigIslandAnimation") { chain ->
                 resetBigIslandContentTransform(chain.thisObject)
                 markForceArea()
                 chain.proceed()
-            }
-            hookAfter(module, delegate, "initToBigIslandAnimation", 1, "preloadInitToBigIsland") { chain, result ->
-                preloadMediaTargets(Reflect.get(chain.thisObject, "view"))
-                result
             }
             hookAfter(module, delegate, "fakeViewToExpanded", 2, "fakeViewToExpanded") { chain, result ->
                 logFakeTransition(chain.thisObject, "fake->expanded")
@@ -1035,7 +1009,6 @@ object IslandHooks {
             }
             shiftAppIcon(obj, context)
             applyFakeArtWave(obj, context, 0f, 0f, 0f, 0f)
-            mediaTargets.remove(obj)
             return
         }
         val artActive = Cfg.stateActive(Cfg.S_ART, context)
@@ -1069,72 +1042,6 @@ object IslandHooks {
             }
         }
         applyFakeArtWave(obj, context, artDx, artDy, waveDx, waveDy)
-        recordMediaTargets(
-            obj,
-            areaLeft as? View,
-            areaRight as? View,
-            artDx,
-            artDy,
-            waveDx,
-            waveDy,
-        )
-    }
-
-    private fun recordMediaTargets(
-        obj: Any?,
-        left: View?,
-        right: View?,
-        artDx: Float,
-        artDy: Float,
-        waveDx: Float,
-        waveDy: Float,
-    ) {
-        if (obj !is View) return
-        val previous = mediaTargets[obj]
-        if (previous != null &&
-            previous.artDx == artDx &&
-            previous.artDy == artDy &&
-            previous.waveDx == waveDx &&
-            previous.waveDy == waveDy &&
-            previous.left?.get() === left &&
-            previous.right?.get() === right
-        ) {
-            return
-        }
-        mediaTargets[obj] = MediaTargets(
-            left?.let { WeakReference(it) },
-            right?.let { WeakReference(it) },
-            artDx,
-            artDy,
-            waveDx,
-            waveDy,
-        )
-    }
-
-    private fun cachedMediaTargets(obj: Any?): MediaTargets? {
-        val view = obj as? View ?: return null
-        val cached = mediaTargets[view] ?: return null
-        if (cached.left?.get() == null || cached.right?.get() == null) return null
-        return cached
-    }
-
-    private fun applyCachedMediaOffsets(obj: Any?): Boolean {
-        val view = obj as? View ?: return false
-        val cached = cachedMediaTargets(view) ?: return false
-        val left = cached.left?.get() ?: return false
-        val right = cached.right?.get() ?: return false
-        if (left.translationX != cached.artDx) left.translationX = cached.artDx
-        if (left.translationY != cached.artDy) left.translationY = cached.artDy
-        if (right.translationX != cached.waveDx) right.translationX = cached.waveDx
-        if (right.translationY != cached.waveDy) right.translationY = cached.waveDy
-        return true
-    }
-
-    private fun preloadMediaTargets(obj: Any?) {
-        val view = obj as? View ?: return
-        val context = view.context ?: return
-        if (!Cfg.stateActive(Cfg.S_BIG, context)) return
-        applyArtWave(view)
     }
 
     /**
@@ -1438,20 +1345,14 @@ object IslandHooks {
         logFakeTransition(delegate, source)
         scheduleBigTranslationReset(delegate)
         val view = Reflect.get(delegate, "view")
-        if (view != null) {
-            val preloaded = cachedMediaTargets(view)
-            val mediaReady = preloaded != null ||
-                (isMediaIsland(view) && bigIslandContentReady(view))
-            if (mediaReady) {
-                // Keep the app-close animation visible, but hide the fake
-                // island preview. Reuse the positions preloaded while the
-                // media island was visible so the destination does not need
-                // to resolve the template again.
-                resetBigIslandContentTransform(delegate)
-                if (!applyCachedMediaOffsets(view)) applyRealMediaOffsets(view)
-                setFakeContentVisible(delegate, false)
-                IslandLog.i("use preloaded media layout for exit")
-            }
+        if (view != null && isMediaIsland(view) && bigIslandContentReady(view)) {
+            // Keep the app-close animation visible, but hide the fake island
+            // preview. Prepare the real content now so it appears with the
+            // capsule at the system completion point.
+            resetBigIslandContentTransform(delegate)
+            applyRealMediaOffsets(view)
+            setFakeContentVisible(delegate, false)
+            IslandLog.i("hide fake island preview during exit animation")
         }
     }
 
