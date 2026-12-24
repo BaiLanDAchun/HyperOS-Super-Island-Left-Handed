@@ -325,6 +325,15 @@ object IslandHooks {
                 onIslandExitTransition(chain.thisObject, "appExpanded->big")
                 result
             }
+            hookBefore(module, delegate, "appExpandedToBigIslandOnComplete", 3, "appExpandedToBigIslandOnComplete") { chain ->
+                val view = chain.args.getOrNull(0)
+                if (view != null) {
+                    resetBigIslandContentTransform(chain.thisObject)
+                    applyArtWave(view)
+                    setFakeContentVisible(chain.thisObject, false)
+                }
+                chain.proceed()
+            }
             hookBefore(module, delegate, "fakeViewToBigIsland", 2, "resetFakeViewToBigIsland") { chain ->
                 resetBigIslandContentTransform(chain.thisObject)
                 chain.proceed()
