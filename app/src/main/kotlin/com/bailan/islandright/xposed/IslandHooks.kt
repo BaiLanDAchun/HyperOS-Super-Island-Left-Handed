@@ -842,6 +842,7 @@ object IslandHooks {
             if (bigView.scaleX != 1f) bigView.scaleX = 1f
             if (bigView.scaleY != 1f) bigView.scaleY = 1f
             if (bigView.alpha != 1f) bigView.alpha = 1f
+            if (bigView.translationY != 0f) bigView.translationY = 0f
             Reflect.setFloat(delegate, "bigIslandScale", 1f)
             Reflect.setFloat(delegate, "bigIslandAlpha", 1f)
             Reflect.setFloat(delegate, "bigIslandBlur", 0f)
@@ -981,15 +982,21 @@ object IslandHooks {
                 if (areaLeft.translationY != dy) areaLeft.translationY = dy
             }
             shiftAppIcon(obj, context)
+            applyFakeArtWave(obj, context, 0f, 0f, 0f, 0f)
             return
         }
+        val artActive = Cfg.stateActive(Cfg.S_ART, context)
+        val artDx = if (artActive) Cfg.artDx().toFloat() else 0f
+        val artDy = if (artActive) Cfg.artDy().toFloat() else 0f
+        val waveActive = Cfg.stateActive(Cfg.S_WAVE, context)
+        val waveDx = if (waveActive) Cfg.waveDx() + 150f else 0f
+        val waveDy = if (waveActive) Cfg.waveDy().toFloat() else 0f
         val areaLeft = Reflect.call(obj, "getBigIslandAreaLeft")
         if (areaLeft is View) {
-            val active = Cfg.stateActive(Cfg.S_ART, context)
-            val artDx = if (active) Cfg.artDx().toFloat() else 0f
-            val artDy = if (active) Cfg.artDy().toFloat() else 0f
-            val translationX = if (animating) areaLeft.translationX + artDx else artDx
-            if (areaLeft.translationX != translationX) areaLeft.translationX = translationX
+            // The SystemUI property updater animates the content areas while
+            // the island expands. Keep the configured position fixed instead
+            // of letting that animation drag the icons sideways.
+            if (areaLeft.translationX != artDx) areaLeft.translationX = artDx
             if (areaLeft.translationY != artDy) areaLeft.translationY = artDy
             if (artDx != lastArtOffX || artDy != lastArtOffY) {
                 IslandLog.i("art offset X=$artDx Y=$artDy")
@@ -1000,17 +1007,44 @@ object IslandHooks {
         shiftAppIcon(obj, context)
         val areaRight = Reflect.call(obj, "getBigIslandAreaRight")
         if (areaRight is View) {
-            val active = Cfg.stateActive(Cfg.S_WAVE, context)
-            val waveDx = if (active) Cfg.waveDx() + 150f else 0f
-            val waveDy = if (active) Cfg.waveDy().toFloat() else 0f
-            val translationX = if (animating) areaRight.translationX + waveDx else waveDx
-            if (areaRight.translationX != translationX) areaRight.translationX = translationX
+            if (areaRight.translationX != waveDx) areaRight.translationX = waveDx
             if (areaRight.translationY != waveDy) areaRight.translationY = waveDy
             if (waveDx != lastWaveOffX || waveDy != lastWaveOffY) {
                 IslandLog.i("wave offset X=$waveDx Y=$waveDy")
                 lastWaveOffX = waveDx
                 lastWaveOffY = waveDy
             }
+        }
+        applyFakeArtWave(obj, context, artDx, artDy, waveDx, waveDy)
+    }
+
+    /**
+     * The transition view shows a fake copy of the big island before the real
+     * one takes over. Keep its media items on the same custom offsets as the
+     * real big island, otherwise they visibly shift when the views swap.
+     */
+    private fun applyFakeArtWave(
+        obj: Any?,
+        context: Context,
+        artDx: Float,
+        artDy: Float,
+        waveDx: Float,
+        waveDy: Float,
+    ) {
+        try {
+            if (obj !is View) return
+            val fakeView = Reflect.call(obj, "getFakeView") as? ViewGroup ?: return
+            val left = fakeView.findViewById<View>(Reflect.id(context, "fake_area_left"))
+            val right = fakeView.findViewById<View>(Reflect.id(context, "fake_area_right"))
+            if (left != null) {
+                if (left.translationX != artDx) left.translationX = artDx
+                if (left.translationY != artDy) left.translationY = artDy
+            }
+            if (right != null) {
+                if (right.translationX != waveDx) right.translationX = waveDx
+                if (right.translationY != waveDy) right.translationY = waveDy
+            }
+        } catch (_: Throwable) {
         }
     }
 
@@ -1262,12 +1296,33 @@ object IslandHooks {
     }
 
     private fun onIslandExitTransition(delegate: Any?, source: String) {
+        // Let the system's own fake -> big transition finish. Hiding the fake
+        // content and forcing the real big view here made streaming apps
+        // appear as an empty black capsule until the user tapped it.
         markAnimating()
         lastFakeDelegate = WeakReference<Any?>(delegate)
         logFakeTransition(delegate, source)
-        beginFakeEmptyCapsule()
-        setFakeContentVisible(delegate, false)
-        forceRealIslandLater(delegate!!)
+        scheduleBigTranslationReset(delegate)
+    }
+
+    /**
+     * The real big island follows the fake app surface during a transition.
+     * Its translation must be cleared afterwards, otherwise the content can
+     * sit below the black capsule and only a sliver remains visible.
+     */
+    private fun scheduleBigTranslationReset(delegate: Any?) {
+        main.postDelayed({
+            if (isIslandAnimating()) return@postDelayed
+            try {
+                val view = Reflect.get(delegate, "view") ?: return@postDelayed
+                val big = Reflect.call(view, "getBigIslandView") as? View ?: return@postDelayed
+                if (big.translationY != 0f) {
+                    big.translationY = 0f
+                    IslandLog.i("reset big slide translation")
+                }
+            } catch (_: Throwable) {
+            }
+        }, 650L)
     }
 
     private fun markForceArea() {
@@ -1336,9 +1391,23 @@ object IslandHooks {
                 null
             }
             if (scheduledBig != null &&
-                (scheduledBig.scaleX < 0.999f || scheduledBig.scaleY < 0.999f)
+                (scheduledBig.scaleX < 0.999f ||
+                    scheduledBig.scaleY < 0.999f ||
+                    scheduledBig.alpha < 0.999f)
             ) {
                 resetBigIslandContentTransform(delegate)
+            }
+        }
+        if (!isIslandAnimating()) {
+            val settledView = Reflect.get(delegate, "view")
+            val settledBig = if (settledView != null) {
+                Reflect.call(settledView, "getBigIslandView") as? View
+            } else {
+                null
+            }
+            if (settledBig != null && settledBig.translationY != 0f) {
+                settledBig.translationY = 0f
+                IslandLog.i("clear stale big slide translation")
             }
         }
         if (isIslandAnimating()) followFakeSlide(delegate)
@@ -1351,10 +1420,20 @@ object IslandHooks {
         val animating = arg is Boolean && arg
         if (animating) {
             markAnimating()
+            scheduleBigTranslationReset(delegate)
             return
         }
         clearAnimating()
         restoreGatherPivot()
+        val finishedView = Reflect.get(delegate, "view")
+        val finishedBig = if (finishedView != null) {
+            Reflect.call(finishedView, "getBigIslandView") as? View
+        } else {
+            null
+        }
+        if (finishedBig != null && finishedBig.translationY != 0f) {
+            finishedBig.translationY = 0f
+        }
         if (gatherScaleTargetApplied) {
             gatherScaleTargetApplied = false
             main.postDelayed({
@@ -1364,7 +1443,6 @@ object IslandHooks {
         setFakeContentVisible(delegate, true)
         val view = Reflect.get(delegate, "view")
         if (view != null) reapplyDelayed(view)
-        forceRealIsland(delegate)
     }
 
     private fun reapplyDelayed(obj: Any?) {
@@ -1384,6 +1462,10 @@ object IslandHooks {
         }
         val context = Reflect.contextOf(obj) ?: return
         if (!Cfg.stateActive(Cfg.S_BIG, context)) return
+        val reappliedBig = Reflect.call(obj, "getBigIslandView") as? View
+        if (reappliedBig != null && reappliedBig.translationY != 0f) {
+            reappliedBig.translationY = 0f
+        }
         var cutoutWidth = Reflect.getInt(obj, "cutoutWidth", Reflect.dp(context, 20))
         if (cutoutWidth <= 0) cutoutWidth = Reflect.dp(context, 20)
         val bigX = Cfg.bigX() - cutoutWidth / 2

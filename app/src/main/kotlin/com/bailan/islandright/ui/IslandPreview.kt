@@ -141,10 +141,10 @@ private fun IslandPreviewCanvas(
 
         val cutoutWidthPx = 20f * density
         val smallState = settings.state(IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_SMALL))
-        val bigState = settings.state(IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_BIG))
-        val horizontalState = if (scene == PreviewScene.SMALL) smallState else bigState
+        // Big-island position is driven exclusively by the main page's anchor.
+        val horizontalState = if (scene == PreviewScene.SMALL) smallState else null
 
-        val rawLeftPx = settings.anchorX + horizontalState.dx - cutoutWidthPx / 2f
+        val rawLeftPx = settings.anchorX + (horizontalState?.dx ?: 0) - cutoutWidthPx / 2f
         val leftDpTarget = if (enabled) {
             (rawLeftPx * scale).dp
         } else {
@@ -158,7 +158,7 @@ private fun IslandPreviewCanvas(
         )
 
         val verticalPx = settings.anchorY - IslandRightContract.DEFAULT_ANCHOR_Y +
-            bigState.dy + (if (scene == PreviewScene.SMALL) smallState.dy else 0)
+            (if (scene == PreviewScene.SMALL) smallState.dy else 0)
         val topTarget = (9 + verticalPx * scale).dp
         val capsuleHeight = 34.dp
         val topDp by animateDpAsState(

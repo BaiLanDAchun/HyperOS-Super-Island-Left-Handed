@@ -57,18 +57,19 @@ class IslandSettingsTest {
     }
 
     @Test
-    fun cfgUsesAbsoluteStateOffsets() {
+    fun cfgIgnoresLegacyBigOffsetsAndUsesAbsoluteStateOffsets() {
         val settings = IslandRightSettings().withState(
             IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_ART),
             IslandStateSettings("art", true, 10, -5),
         ).withState(
             IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_BIG),
-            IslandStateSettings("big", true, 7, 9),
+            IslandStateSettings("big", false, 7, 9),
         )
         Cfg.apply(settings)
 
-        assertEquals(89, Cfg.bigX())
-        assertEquals(69, Cfg.bigY())
+        assertEquals(82, Cfg.bigX())
+        assertEquals(60, Cfg.bigY())
+        assertTrue(Cfg.stateOn(0))
         assertEquals(10, Cfg.artDx())
         assertEquals(-5, Cfg.artDy())
     }

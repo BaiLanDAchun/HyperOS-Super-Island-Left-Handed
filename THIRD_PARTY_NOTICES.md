@@ -1,6 +1,6 @@
 # Third-party notices
 
-IslandRight itself is licensed under the MIT License (see `LICENSE`).
+IslandRight itself is licensed under the MIT + NO CLAUDE License (MITNC-1.0); see `LICENSE`.
 
 The app bundles the following third-party open-source components:
 

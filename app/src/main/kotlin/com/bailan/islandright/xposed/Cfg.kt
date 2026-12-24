@@ -58,6 +58,15 @@ object Cfg {
         val dy = IntArray(IslandRightContract.STATE_KEYS.size)
         IslandRightContract.STATE_KEYS.forEachIndexed { index, _ ->
             val state = normalized.state(index)
+            if (index == S_BIG) {
+                // The big-island position is controlled by the main page's
+                // anchor X/Y. Older builds exposed a second big-island offset
+                // that conflicted with it, so ignore that legacy adjustment.
+                enabled[index] = true
+                dx[index] = 0
+                dy[index] = 0
+                return@forEachIndexed
+            }
             // The sub island follows the big island; the reference module never
             // applies its own offsets either.
             enabled[index] = index != S_SUB && state.enabled
@@ -120,9 +129,9 @@ object Cfg {
 
     fun offsetY(i: Int): Int = snapshot.dy.getOrElse(i) { 0 }
 
-    fun bigX(): Int = snapshot.x + offsetX(S_BIG)
+    fun bigX(): Int = snapshot.x
 
-    fun bigY(): Int = snapshot.y + offsetY(S_BIG)
+    fun bigY(): Int = snapshot.y
 
     fun smallX(): Int = snapshot.x + offsetX(S_SMALL)
 

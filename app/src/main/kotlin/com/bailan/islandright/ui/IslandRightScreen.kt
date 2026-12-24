@@ -364,6 +364,45 @@ private fun BasicTab(
                     IslandRightContract.MAX_ANCHOR_Y.toFloat(),
                 enabled = settings.enabled,
             )
+            SwitchPreference(
+                checked = settings.bigWidth > 0,
+                onCheckedChange = { enabled ->
+                    repository.setBigWidth(
+                        if (enabled) {
+                            IslandRightContract.DEFAULT_CUSTOM_BIG_WIDTH
+                        } else {
+                            IslandRightContract.DEFAULT_BIG_WIDTH
+                        },
+                    )
+                },
+                title = "自定义大岛长度",
+                enabled = settings.enabled,
+            )
+            SliderPreference(
+                value = if (settings.bigWidth > 0) {
+                    settings.bigWidth.toFloat()
+                } else {
+                    IslandRightContract.DEFAULT_CUSTOM_BIG_WIDTH.toFloat()
+                },
+                onValueChange = { value ->
+                    val rounded = value.roundToInt().coerceIn(
+                        IslandRightContract.MIN_BIG_WIDTH,
+                        IslandRightContract.MAX_BIG_WIDTH,
+                    )
+                    if (rounded != repository.settings.bigWidth) {
+                        repository.setBigWidth(rounded)
+                    }
+                },
+                title = "大岛长度",
+                valueText = if (settings.bigWidth > 0) {
+                    "${settings.bigWidth} dp"
+                } else {
+                    "自动"
+                },
+                valueRange = IslandRightContract.MIN_BIG_WIDTH.toFloat()..
+                    IslandRightContract.MAX_BIG_WIDTH.toFloat(),
+                enabled = settings.enabled && settings.bigWidth > 0,
+            )
         }
 
         Spacer(Modifier.height(6.dp))
@@ -462,8 +501,13 @@ private fun CustomTab(
     onSelectState: (Int) -> Unit,
     onMenu: () -> Unit,
 ) {
+    val activeState = if (selectedState in IslandRightContract.EDITABLE_STATE_INDICES) {
+        selectedState
+    } else {
+        IslandRightContract.EDITABLE_STATE_INDICES.first()
+    }
     val stateScroll = rememberScrollState()
-    LaunchedEffect(selectedState) {
+    LaunchedEffect(activeState) {
         stateScroll.scrollTo(0)
     }
 
@@ -481,7 +525,7 @@ private fun CustomTab(
             )
             Spacer(Modifier.height(4.dp))
             SectionTitle("实时预览")
-            IslandCustomPreviewCard(settings = settings, selectedIndex = selectedState)
+            IslandCustomPreviewCard(settings = settings, selectedIndex = activeState)
             Spacer(Modifier.height(10.dp))
 
             Row(
@@ -493,7 +537,7 @@ private fun CustomTab(
                 IslandRightContract.EDITABLE_STATE_INDICES.forEach { index ->
                     StateChip(
                         label = IslandRightContract.STATE_NAMES[index],
-                        selected = index == selectedState,
+                        selected = index == activeState,
                         onClick = { onSelectState(index) },
                     )
                 }
@@ -510,7 +554,7 @@ private fun CustomTab(
                 .padding(bottom = 32.dp),
         ) {
             AnimatedContent(
-                targetState = selectedState,
+                targetState = activeState,
                 modifier = Modifier.fillMaxWidth(),
                 transitionSpec = {
                     if (targetState > initialState) {
@@ -576,8 +620,6 @@ private fun StateCard(
     val state = settings.state(index)
     val relativeX = state.dx - IslandRightContract.defaultDx(index)
     val relativeY = state.dy - IslandRightContract.defaultDy(index)
-    val isBigState =
-        index == IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_BIG)
     var xDraft by remember(index, repository.revision) {
         mutableFloatStateOf(relativeX.toFloat())
     }
@@ -595,47 +637,6 @@ private fun StateCard(
             title = IslandRightContract.STATE_NAMES[index],
             enabled = settings.enabled,
         )
-        if (isBigState) {
-            SwitchPreference(
-                checked = settings.bigWidth > 0,
-                onCheckedChange = { enabled ->
-                    repository.setBigWidth(
-                        if (enabled) {
-                            IslandRightContract.DEFAULT_CUSTOM_BIG_WIDTH
-                        } else {
-                            IslandRightContract.DEFAULT_BIG_WIDTH
-                        },
-                    )
-                },
-                title = "自定义大岛长度",
-                enabled = settings.enabled,
-            )
-            SliderPreference(
-                value = if (settings.bigWidth > 0) {
-                    settings.bigWidth.toFloat()
-                } else {
-                    IslandRightContract.DEFAULT_CUSTOM_BIG_WIDTH.toFloat()
-                },
-                onValueChange = { value ->
-                    val rounded = value.roundToInt().coerceIn(
-                        IslandRightContract.MIN_BIG_WIDTH,
-                        IslandRightContract.MAX_BIG_WIDTH,
-                    )
-                    if (rounded != repository.settings.bigWidth) {
-                        repository.setBigWidth(rounded)
-                    }
-                },
-                title = "大岛长度",
-                valueText = if (settings.bigWidth > 0) {
-                    "${settings.bigWidth} dp"
-                } else {
-                    "自动"
-                },
-                valueRange = IslandRightContract.MIN_BIG_WIDTH.toFloat()..
-                    IslandRightContract.MAX_BIG_WIDTH.toFloat(),
-                enabled = settings.enabled && settings.bigWidth > 0,
-            )
-        }
         SliderPreference(
             value = xDraft,
             onValueChange = { value ->

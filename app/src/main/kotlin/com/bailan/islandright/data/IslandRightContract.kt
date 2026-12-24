@@ -102,7 +102,7 @@ object IslandRightContract {
     val DEFAULT_STATE_DY = listOf(0, 0, 0, 0, 0, 0, 0, 0, 0)
 
     /** States shown as editable rows (the sub island is always fixed in the hook). */
-    val EDITABLE_STATE_INDICES = listOf(0, 1, 3, 4, 5, 6, 7, 8)
+    val EDITABLE_STATE_INDICES = listOf(1, 3, 4, 5, 6, 7, 8)
 
     const val PARAMS_FORMAT = "left-island-params"
     const val PARAMS_VERSION = 1
