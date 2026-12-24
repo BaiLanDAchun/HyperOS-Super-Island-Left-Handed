@@ -1274,6 +1274,21 @@ object IslandHooks {
         }
     }
 
+    private fun setFakeAreasVisible(delegate: Any?, visible: Boolean) {
+        try {
+            val fakeView = fakeFromDelegate(delegate) as? ViewGroup ?: return
+            val context = fakeView.context ?: return
+            val target = if (visible) View.VISIBLE else View.INVISIBLE
+            for (name in arrayOf("fake_area_left", "fake_area_right")) {
+                val id = Reflect.id(context, name)
+                if (id == 0) continue
+                val child = fakeView.findViewById<View>(id) ?: continue
+                if (child.visibility != target) child.visibility = target
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun followFakeSlide(delegate: Any?) {
         if (!isIslandAnimating() || delegate == null) return
         try {
@@ -1303,6 +1318,14 @@ object IslandHooks {
         lastFakeDelegate = WeakReference<Any?>(delegate)
         logFakeTransition(delegate, source)
         scheduleBigTranslationReset(delegate)
+        val view = Reflect.get(delegate, "view")
+        if (view != null && isMediaIsland(view)) {
+            // Keep the app-close surface for the transition, but hide the
+            // fake copy of the island icons. The fake copy travels with the
+            // app window and makes the media items slide across the capsule.
+            setFakeAreasVisible(delegate, false)
+            main.postDelayed({ setFakeAreasVisible(delegate, true) }, 700L)
+        }
     }
 
     /**
@@ -1441,6 +1464,7 @@ object IslandHooks {
             }, 100L)
         }
         setFakeContentVisible(delegate, true)
+        setFakeAreasVisible(delegate, true)
         val view = Reflect.get(delegate, "view")
         if (view != null) reapplyDelayed(view)
     }
