@@ -107,15 +107,6 @@ object IslandRightConfigStore {
             bigWidth = values[IslandRightContract.KEY_BIG_WIDTH].asInt(
                 IslandRightContract.DEFAULT_BIG_WIDTH,
             ),
-            customRetractCenter = values[IslandRightContract.KEY_CUSTOM_RETRACT_CENTER].asBoolean(
-                IslandRightContract.DEFAULT_CUSTOM_RETRACT_CENTER,
-            ),
-            retractCenterX = values[IslandRightContract.KEY_RETRACT_CENTER_X].asInt(
-                IslandRightContract.DEFAULT_RETRACT_CENTER_X,
-            ),
-            retractCenterY = values[IslandRightContract.KEY_RETRACT_CENTER_Y].asInt(
-                IslandRightContract.DEFAULT_RETRACT_CENTER_Y,
-            ),
             states = states,
         ).normalized()
     }

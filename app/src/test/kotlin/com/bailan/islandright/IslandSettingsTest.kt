@@ -98,49 +98,6 @@ class IslandSettingsTest {
     }
 
     @Test
-    fun retractCenterFollowsBaseByDefault() {
-        Cfg.apply(IslandRightSettings(anchorX = 87, anchorY = 64))
-
-        assertEquals(87, Cfg.retractCenterX())
-        assertEquals(64, Cfg.retractCenterY())
-    }
-
-    @Test
-    fun customRetractCenterOverridesBase() {
-        Cfg.apply(
-            IslandRightSettings(
-                anchorX = 87,
-                anchorY = 64,
-                customRetractCenter = true,
-                retractCenterX = 120,
-                retractCenterY = 80,
-            ),
-        )
-
-        assertEquals(120, Cfg.retractCenterX())
-        assertEquals(80, Cfg.retractCenterY())
-    }
-
-    @Test
-    fun normalizedClampsRetractCenter() {
-        val low = IslandRightSettings(
-            customRetractCenter = true,
-            retractCenterX = -20,
-            retractCenterY = -30,
-        ).normalized()
-        assertEquals(IslandRightContract.DEFAULT_RETRACT_CENTER_X, low.retractCenterX)
-        assertEquals(IslandRightContract.DEFAULT_RETRACT_CENTER_Y, low.retractCenterY)
-
-        val high = IslandRightSettings(
-            customRetractCenter = true,
-            retractCenterX = 9999,
-            retractCenterY = 9999,
-        ).normalized()
-        assertEquals(IslandRightContract.MAX_RETRACT_CENTER_X, high.retractCenterX)
-        assertEquals(IslandRightContract.MAX_RETRACT_CENTER_Y, high.retractCenterY)
-    }
-
-    @Test
     fun effectiveEnabledRespectsGlobalAndPerStateSwitches() {
         val off = IslandRightSettings(enabled = false)
         assertFalse(off.effectiveEnabled(0))
