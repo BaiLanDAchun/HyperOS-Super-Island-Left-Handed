@@ -1319,12 +1319,39 @@ object IslandHooks {
         logFakeTransition(delegate, source)
         scheduleBigTranslationReset(delegate)
         val view = Reflect.get(delegate, "view")
-        if (view != null && isMediaIsland(view)) {
-            // Keep the app-close surface for the transition, but hide the
-            // fake copy of the island icons. The fake copy travels with the
-            // app window and makes the media items slide across the capsule.
-            setFakeAreasVisible(delegate, false)
-            main.postDelayed({ setFakeAreasVisible(delegate, true) }, 700L)
+        if (view != null && isMediaIsland(view) && bigIslandContentReady(view)) {
+            // Keep the fake app-close surface visible for its transition, but
+            // replace the moving fake island preview with the real, settled
+            // island content as soon as the real content exists.
+            resetBigIslandContentTransform(delegate)
+            setFakeContentVisible(delegate, false)
+            showRealIsland(delegate)
+            IslandLog.i("promote real island content")
+        }
+    }
+
+    private fun bigIslandContentReady(view: Any?): Boolean {
+        return try {
+            val left = Reflect.call(view, "getBigIslandAreaLeft") as? ViewGroup
+            val right = Reflect.call(view, "getBigIslandAreaRight") as? ViewGroup
+            left != null && right != null && left.childCount > 0 && right.childCount > 0
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun showRealIsland(delegate: Any?) {
+        try {
+            val view = Reflect.get(delegate, "view") as? View ?: return
+            if (view.visibility != View.VISIBLE) {
+                Reflect.call(delegate, "setViewVisible", view, View.VISIBLE)
+            }
+            val big = Reflect.call(view, "getBigIslandView") as? View
+            if (big != null && big.visibility != View.VISIBLE) {
+                big.visibility = View.VISIBLE
+            }
+        } catch (error: Throwable) {
+            IslandLog.e("show real island", error)
         }
     }
 
