@@ -34,27 +34,6 @@ class SettingsRepository(context: Context) {
 
     fun setBigWidth(value: Int) = update(settings.copy(bigWidth = value))
 
-    fun setCustomRetractCenter(enabled: Boolean) {
-        val current = settings
-        if (!enabled) {
-            update(current.copy(customRetractCenter = false))
-            return
-        }
-        // Seed from the current anchor the first time so enabling the switch
-        // does not make the island jump to an unrelated point.
-        update(
-            current.copy(
-                customRetractCenter = true,
-                retractCenterX = current.retractCenterX.takeIf { it >= 0 } ?: current.anchorX,
-                retractCenterY = current.retractCenterY.takeIf { it >= 0 } ?: current.anchorY,
-            ),
-        )
-    }
-
-    fun setRetractCenterX(value: Int) = update(settings.copy(retractCenterX = value))
-
-    fun setRetractCenterY(value: Int) = update(settings.copy(retractCenterY = value))
-
     fun setHideLauncher(hidden: Boolean): Boolean {
         if (!LauncherIcon.setHidden(appContext, hidden)) return false
         prefs.edit()
@@ -100,9 +79,6 @@ class SettingsRepository(context: Context) {
             .putInt(IslandRightContract.KEY_ANCHOR_X, normalized.anchorX)
             .putInt(IslandRightContract.KEY_ANCHOR_Y, normalized.anchorY)
             .putInt(IslandRightContract.KEY_BIG_WIDTH, normalized.bigWidth)
-            .putBoolean(IslandRightContract.KEY_CUSTOM_RETRACT_CENTER, normalized.customRetractCenter)
-            .putInt(IslandRightContract.KEY_RETRACT_CENTER_X, normalized.retractCenterX)
-            .putInt(IslandRightContract.KEY_RETRACT_CENTER_Y, normalized.retractCenterY)
             .putBoolean(IslandRightContract.KEY_LOG, false)
             .apply {
                 IslandRightContract.STATE_KEYS.forEachIndexed { index, key ->
@@ -139,12 +115,6 @@ class SettingsRepository(context: Context) {
                 ?: IslandRightContract.DEFAULT_ANCHOR_Y,
             bigWidth = (values[IslandRightContract.KEY_BIG_WIDTH] as? Number)?.toInt()
                 ?: IslandRightContract.DEFAULT_BIG_WIDTH,
-            customRetractCenter = values[IslandRightContract.KEY_CUSTOM_RETRACT_CENTER] as? Boolean
-                ?: IslandRightContract.DEFAULT_CUSTOM_RETRACT_CENTER,
-            retractCenterX = (values[IslandRightContract.KEY_RETRACT_CENTER_X] as? Number)?.toInt()
-                ?: IslandRightContract.DEFAULT_RETRACT_CENTER_X,
-            retractCenterY = (values[IslandRightContract.KEY_RETRACT_CENTER_Y] as? Number)?.toInt()
-                ?: IslandRightContract.DEFAULT_RETRACT_CENTER_Y,
             states = states,
         ).normalized()
     }

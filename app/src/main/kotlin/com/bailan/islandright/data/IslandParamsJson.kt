@@ -19,14 +19,6 @@ object IslandParamsJson {
         root.put("x", normalized.anchorX)
         root.put("y", normalized.anchorY)
         root.put(IslandRightContract.KEY_BIG_WIDTH, normalized.bigWidth)
-        if (normalized.customRetractCenter ||
-            normalized.retractCenterX >= 0 ||
-            normalized.retractCenterY >= 0
-        ) {
-            root.put(IslandRightContract.KEY_CUSTOM_RETRACT_CENTER, normalized.customRetractCenter)
-            root.put(IslandRightContract.KEY_RETRACT_CENTER_X, normalized.retractCenterX)
-            root.put(IslandRightContract.KEY_RETRACT_CENTER_Y, normalized.retractCenterY)
-        }
         root.put("log", false)
 
         val states = JSONArray()
@@ -55,18 +47,6 @@ object IslandParamsJson {
                 bigWidth = root.optInt(
                     IslandRightContract.KEY_BIG_WIDTH,
                     IslandRightContract.DEFAULT_BIG_WIDTH,
-                ),
-                customRetractCenter = root.optBoolean(
-                    IslandRightContract.KEY_CUSTOM_RETRACT_CENTER,
-                    IslandRightContract.DEFAULT_CUSTOM_RETRACT_CENTER,
-                ),
-                retractCenterX = root.optInt(
-                    IslandRightContract.KEY_RETRACT_CENTER_X,
-                    IslandRightContract.DEFAULT_RETRACT_CENTER_X,
-                ),
-                retractCenterY = root.optInt(
-                    IslandRightContract.KEY_RETRACT_CENTER_Y,
-                    IslandRightContract.DEFAULT_RETRACT_CENTER_Y,
                 ),
             )
             val states = root.optJSONArray("states")

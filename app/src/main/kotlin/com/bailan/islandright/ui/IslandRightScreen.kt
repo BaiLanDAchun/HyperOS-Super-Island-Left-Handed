@@ -284,35 +284,6 @@ private fun BasicTab(
     var anchorYDraft by remember(repository.revision) {
         mutableFloatStateOf(settings.anchorY.toFloat())
     }
-    var retractXDraft by remember(
-        repository.revision,
-        settings.customRetractCenter,
-        settings.anchorX,
-        settings.retractCenterX,
-    ) {
-        mutableFloatStateOf(
-            (if (settings.customRetractCenter && settings.retractCenterX >= 0) {
-                settings.retractCenterX
-            } else {
-                settings.anchorX
-            }).toFloat(),
-        )
-    }
-    var retractYDraft by remember(
-        repository.revision,
-        settings.customRetractCenter,
-        settings.anchorY,
-        settings.retractCenterY,
-    ) {
-        mutableFloatStateOf(
-            (if (settings.customRetractCenter && settings.retractCenterY >= 0) {
-                settings.retractCenterY
-            } else {
-                settings.anchorY
-            }).toFloat(),
-        )
-    }
-
     Column(
         modifier = modifier
             .verticalScroll(scroll)
@@ -363,46 +334,6 @@ private fun BasicTab(
                 valueRange = IslandRightContract.MIN_ANCHOR_Y.toFloat()..
                     IslandRightContract.MAX_ANCHOR_Y.toFloat(),
                 enabled = settings.enabled,
-            )
-        }
-
-        Spacer(Modifier.height(6.dp))
-        SectionTitle("回收中心")
-        Card(modifier = Modifier.fillMaxWidth()) {
-            SwitchPreference(
-                checked = settings.customRetractCenter,
-                onCheckedChange = { repository.setCustomRetractCenter(it) },
-                title = "自定义回收中心",
-            )
-            SliderPreference(
-                value = retractXDraft,
-                onValueChange = { value ->
-                    retractXDraft = value
-                    val rounded = value.roundToInt()
-                    if (rounded != repository.settings.retractCenterX) {
-                        repository.setRetractCenterX(rounded)
-                    }
-                },
-                title = "回收中心 X",
-                valueText = "${retractXDraft.roundToInt()} px",
-                valueRange = IslandRightContract.MIN_RETRACT_CENTER_X.toFloat()..
-                    IslandRightContract.MAX_RETRACT_CENTER_X.toFloat(),
-                enabled = settings.enabled && settings.customRetractCenter,
-            )
-            SliderPreference(
-                value = retractYDraft,
-                onValueChange = { value ->
-                    retractYDraft = value
-                    val rounded = value.roundToInt()
-                    if (rounded != repository.settings.retractCenterY) {
-                        repository.setRetractCenterY(rounded)
-                    }
-                },
-                title = "回收中心 Y",
-                valueText = "${retractYDraft.roundToInt()} px",
-                valueRange = IslandRightContract.MIN_RETRACT_CENTER_Y.toFloat()..
-                    IslandRightContract.MAX_RETRACT_CENTER_Y.toFloat(),
-                enabled = settings.enabled && settings.customRetractCenter,
             )
         }
 
