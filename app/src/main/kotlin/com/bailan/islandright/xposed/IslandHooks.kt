@@ -326,12 +326,11 @@ object IslandHooks {
                 result
             }
             hookBefore(module, delegate, "appExpandedToBigIslandOnComplete", 3, "appExpandedToBigIslandOnComplete") { chain ->
+                // Keep the completion path light so the island and its icons
+                // appear in the same frame. Transforms and the fake preview
+                // were already prepared when the exit transition began.
                 val view = chain.args.getOrNull(0)
-                if (view != null) {
-                    resetBigIslandContentTransform(chain.thisObject)
-                    applyArtWave(view)
-                    setFakeContentVisible(chain.thisObject, false)
-                }
+                if (view != null) applyRealMediaOffsets(view)
                 chain.proceed()
             }
             hookBefore(module, delegate, "fakeViewToBigIsland", 2, "resetFakeViewToBigIsland") { chain ->
@@ -965,6 +964,29 @@ object IslandHooks {
         applyArtWave(view, isIslandAnimating())
     }
 
+    /** Lightweight final alignment used on the transition completion path. */
+    private fun applyRealMediaOffsets(obj: Any?) {
+        if (obj !is View) return
+        val context = obj.context ?: return
+        if (!Cfg.stateActive(Cfg.S_BIG, context)) return
+        val artActive = Cfg.stateActive(Cfg.S_ART, context)
+        val artDx = if (artActive) Cfg.artDx().toFloat() else 0f
+        val artDy = if (artActive) Cfg.artDy().toFloat() else 0f
+        val waveActive = Cfg.stateActive(Cfg.S_WAVE, context)
+        val waveDx = if (waveActive) Cfg.waveDx() + 150f else 0f
+        val waveDy = if (waveActive) Cfg.waveDy().toFloat() else 0f
+        val left = Reflect.call(obj, "getBigIslandAreaLeft") as? View
+        if (left != null) {
+            if (left.translationX != artDx) left.translationX = artDx
+            if (left.translationY != artDy) left.translationY = artDy
+        }
+        val right = Reflect.call(obj, "getBigIslandAreaRight") as? View
+        if (right != null) {
+            if (right.translationX != waveDx) right.translationX = waveDx
+            if (right.translationY != waveDy) right.translationY = waveDy
+        }
+    }
+
     private fun applyArtWaveOnTop(view: Any?) {
         applyArtWave(view, !(!isIslandAnimating() && System.currentTimeMillis() < forceAreaUntil))
     }
@@ -1330,10 +1352,10 @@ object IslandHooks {
         val view = Reflect.get(delegate, "view")
         if (view != null && isMediaIsland(view) && bigIslandContentReady(view)) {
             // Keep the app-close animation visible, but hide the fake island
-            // preview. Let the system finish the animation and show the real
-            // island at its normal completion point instead of popping the
-            // real capsule in before the transition has finished.
+            // preview. Prepare the real content now so it appears with the
+            // capsule at the system completion point.
             resetBigIslandContentTransform(delegate)
+            applyRealMediaOffsets(view)
             setFakeContentVisible(delegate, false)
             IslandLog.i("hide fake island preview during exit animation")
         }
