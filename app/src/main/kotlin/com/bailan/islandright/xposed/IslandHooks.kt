@@ -326,11 +326,15 @@ object IslandHooks {
                 result
             }
             hookBefore(module, delegate, "appExpandedToBigIslandOnComplete", 3, "appExpandedToBigIslandOnComplete") { chain ->
-                // Keep the completion path light so the island and its icons
-                // appear in the same frame. Transforms and the fake preview
-                // were already prepared when the exit transition began.
+                // The transition may restore the fake preview before this
+                // callback. Clear its content and re-apply the real content
+                // alignment right before the system shows the real island.
                 val view = chain.args.getOrNull(0)
-                if (view != null) applyRealMediaOffsets(view)
+                if (view != null) {
+                    resetBigIslandContentTransform(chain.thisObject)
+                    applyRealMediaOffsets(view)
+                    setFakeContentVisible(chain.thisObject, false)
+                }
                 chain.proceed()
             }
             hookBefore(module, delegate, "fakeViewToBigIsland", 2, "resetFakeViewToBigIsland") { chain ->
