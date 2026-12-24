@@ -1,5 +1,6 @@
 package com.bailan.islandright.xposed
 
+import android.os.SystemClock
 import android.util.Log
 import io.github.libxposed.api.XposedModule
 
@@ -10,8 +11,19 @@ object IslandLog {
     @Volatile
     var module: XposedModule? = null
 
+    @Volatile
+    private var lastInfoMessage: String? = null
+
+    @Volatile
+    private var lastInfoAt: Long = 0L
+
     fun i(message: String) {
-        module?.log(Log.INFO, TAG, message)
+        val target = module ?: return
+        val now = SystemClock.uptimeMillis()
+        if (message == lastInfoMessage && now - lastInfoAt < 200L) return
+        lastInfoMessage = message
+        lastInfoAt = now
+        target.log(Log.INFO, TAG, message)
     }
 
     fun w(message: String, error: Throwable? = null) {

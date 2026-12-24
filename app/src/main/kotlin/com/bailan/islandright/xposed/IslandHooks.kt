@@ -169,8 +169,7 @@ object IslandHooks {
         val window = Reflect.cls(WINDOW, loader)
         val coord = Reflect.cls(COORD, loader)
 
-        IslandLog.i("BASE methods: ${Reflect.methodNames(base)}")
-        IslandLog.i("BASE fields: ${Reflect.fieldNames(base)}")
+
 
         hookAfter(module, base, "setBigIslandX", 1, "setBigIslandX") { chain, result ->
             applyX(chain.thisObject, "setBigIslandX")
@@ -230,7 +229,7 @@ object IslandHooks {
         }
 
         if (delegate != null) {
-            IslandLog.i("DELEGATE methods: ${Reflect.methodNames(delegate)}")
+
             captureContainerAlphaProperty(delegate)
             hookBefore(module, delegate, "bigIslandToHiddenAnimation", 2, "keepPillUntilCutout") { chain ->
                 beginIslandHide()
@@ -417,7 +416,7 @@ object IslandHooks {
         }
 
         if (window != null) {
-            IslandLog.i("WINDOW methods: ${Reflect.methodNames(window)}")
+
             hookAfter(module, window, "addDynamicIslandData", 5, "addDynamicIslandData") { chain, result ->
                 val self = chain.thisObject
                 if (self is View) {
@@ -640,7 +639,6 @@ object IslandHooks {
                 val target = targetLeft(context, view) + bigWidth + Reflect.dp(context, 8) + Cfg.subDx()
                 if (smallView is View) smallView.translationY = Cfg.offsetY(Cfg.S_SUB).toFloat()
                 applySubIcon(smallView, context, true)
-                IslandLog.i("subIsland left=$target mainW=$bigWidth smallW=$smallWidth")
                 return numberResult(result, target.toFloat())
             }
             return result
@@ -664,7 +662,6 @@ object IslandHooks {
                 val bigWidth = Reflect.callInt(view, "getBigIslandViewWidthHasSmallIsland")
                 val target = targetLeft(context, view) + bigWidth + Reflect.dp(context, 8) + Cfg.subDx()
                 applySubIcon(Reflect.call(view, "getSmallIslandView"), context, true)
-                IslandLog.i("subIslandX left=$target sw=$smallWidth")
                 val screenWidth = Reflect.screenWidth(context)
                 return numberResult(result, smallWidth / 2 + target - screenWidth / 2)
             }
@@ -919,7 +916,6 @@ object IslandHooks {
         val bigX = Cfg.bigX() - cutoutWidth / 2
         Reflect.setInt(view, "bigIslandX", bigX)
         Reflect.setInt(view, "bigIslandXHasSmallIsland", bigX)
-        IslandLog.i("$source -> bigIslandX=$bigX cutout=$cutoutWidth X=${Cfg.bigX()}")
         applyArtWave(view)
     }
 
@@ -931,11 +927,6 @@ object IslandHooks {
             Reflect.setFloat(view, "pendingCutoutY", bigY)
         }
         Reflect.call(view, "calculateBigIslandY")
-        IslandLog.i(
-            "setCutoutY raw=$raw -> $bigY marginTop=${Reflect.getInt(view, "islandViewMarginTop", -1)} " +
-                "expandedY=${Reflect.getInt(view, "expandedViewY", -1)} " +
-                "islandH=${Reflect.callInt(view, "getIslandViewHeight")}",
-        )
     }
 
     private fun customBigWidthPx(context: Context?): Int {
@@ -1170,10 +1161,7 @@ object IslandHooks {
     private fun shiftAppIcon(obj: Any?, context: Context) {
         if (obj !is View) return
         try {
-            val leftPicName = leftPicName(obj) ?: run {
-                IslandLog.i("app icon skip: pic unknown")
-                return
-            }
+            val leftPicName = leftPicName(obj) ?: return
             if (leftPicName.contains("album") || leftPicName.contains("media") ||
                 leftPicName.contains("cover") || isDigitTextIsland(obj)
             ) {
@@ -1195,9 +1183,12 @@ object IslandHooks {
             val active = Cfg.stateActive(Cfg.S_APP_ICON, context)
             val dx = if (active) Cfg.appIconDx().toFloat() else 0f
             val dy = if (active) Cfg.appIconDy().toFloat() else 0f
+            val changed = icon.translationX != dx || icon.translationY != dy
             if (icon.translationX != dx) icon.translationX = dx
             if (icon.translationY != dy) icon.translationY = dy
-            IslandLog.i("app icon shift tx=$dx id=${icon.id} pic=$leftPicName")
+            if (changed) {
+                IslandLog.i("app icon shift tx=$dx id=${icon.id} pic=$leftPicName")
+            }
         } catch (error: Throwable) {
             IslandLog.e("shiftAppIcon", error)
         }

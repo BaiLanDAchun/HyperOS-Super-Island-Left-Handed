@@ -18,6 +18,9 @@ object Reflect {
     private val missingMethods = ConcurrentHashMap.newKeySet<String>()
     private val fieldCache = ConcurrentHashMap<String, Field>()
     private val idCache = ConcurrentHashMap<String, Int>()
+    private val zeroArgCache = ConcurrentHashMap<String, Method>()
+    private val zeroArgMissing = ConcurrentHashMap.newKeySet<String>()
+    private val missingCallsLogged = ConcurrentHashMap.newKeySet<String>()
 
     fun cls(name: String, loader: ClassLoader?): Class<*>? = try {
         Class.forName(name, false, loader)
@@ -83,11 +86,18 @@ object Reflect {
 
     fun call(target: Any?, name: String, vararg args: Any?): Any? {
         if (target == null) return null
-        val method = find(target.javaClass, name, args) ?: run {
-            IslandLog.i("no method ${target.javaClass.name}#$name/${args.size}")
-            null
+        val method = if (args.isEmpty()) {
+            findZeroArg(target.javaClass, name)
+        } else {
+            find(target.javaClass, name, args)
         }
-        if (method == null) return null
+        if (method == null) {
+            val missingKey = "${target.javaClass.name}#$name/${args.size}"
+            if (missingCallsLogged.add(missingKey)) {
+                IslandLog.i("no method ${target.javaClass.name}#$name/${args.size}")
+            }
+            return null
+        }
         return try {
             method.invoke(target, *args)
         } catch (error: Throwable) {
@@ -95,6 +105,23 @@ object Reflect {
             IslandLog.w("call $name", cause)
             null
         }
+    }
+
+    /**
+     * Most SystemUI property getters take no arguments. Avoid building the
+     * argument-type cache key on every call for that common case.
+     */
+    private fun findZeroArg(cls: Class<*>, name: String): Method? {
+        val key = "${cls.name}#$name"
+        zeroArgCache[key]?.let { return it }
+        if (key in zeroArgMissing) return null
+        val method = find(cls, name, emptyArray<Any?>())
+        if (method != null) {
+            zeroArgCache[key] = method
+        } else {
+            zeroArgMissing += key
+        }
+        return method
     }
 
     fun callInt(target: Any?, name: String, vararg args: Any?): Int =
