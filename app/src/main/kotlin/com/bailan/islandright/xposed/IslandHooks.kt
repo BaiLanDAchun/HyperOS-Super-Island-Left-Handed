@@ -83,6 +83,7 @@ object IslandHooks {
     private val digitIsland = WeakHashMap<View, Boolean>()
     private val digitTimeApplied = WeakHashMap<View, Boolean>()
     private val subIconApplied = WeakHashMap<View, Boolean>()
+    private var lastCastPackage = ""
     private val softenedHideAlphaDelegates: MutableSet<Any> =
         java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(WeakHashMap()))
     private val islandHideDepth = ThreadLocal<Int>()
@@ -1008,10 +1009,15 @@ object IslandHooks {
 
     private fun isXiaomiFunctionIsland(obj: Any?): Boolean {
         val pkg = islandPackage(obj) ?: return false
-        return pkg in XIAOMI_FUNCTION_PACKAGES ||
+        val matched = pkg in XIAOMI_FUNCTION_PACKAGES ||
             pkg.startsWith("com.xiaomi.mirror.") ||
             pkg.startsWith("com.xiaomi.cast.") ||
             pkg.startsWith("com.milink.")
+        if (matched && pkg != lastCastPackage) {
+            lastCastPackage = pkg
+            IslandLog.i("functional cast island pkg=$pkg")
+        }
+        return matched
     }
 
     private fun hasAppIcon(obj: Any?, context: Context?): Boolean {
