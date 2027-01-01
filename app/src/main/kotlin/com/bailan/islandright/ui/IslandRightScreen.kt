@@ -65,7 +65,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
@@ -305,7 +304,7 @@ private fun BasicTab(
                 onCheckedChange = { repository.setEnabled(it) },
                 title = "启用左置",
             )
-            SliderPreference(
+            PreciseSliderPreference(
                 value = anchorXDraft,
                 onValueChange = { value ->
                     anchorXDraft = value
@@ -318,9 +317,10 @@ private fun BasicTab(
                 valueText = "${anchorXDraft.roundToInt()} px",
                 valueRange = IslandRightContract.MIN_ANCHOR_X.toFloat()..
                     IslandRightContract.MAX_ANCHOR_X.toFloat(),
+                unit = "px",
                 enabled = settings.enabled,
             )
-            SliderPreference(
+            PreciseSliderPreference(
                 value = anchorYDraft,
                 onValueChange = { value ->
                     anchorYDraft = value
@@ -333,6 +333,7 @@ private fun BasicTab(
                 valueText = "${anchorYDraft.roundToInt()} px",
                 valueRange = IslandRightContract.MIN_ANCHOR_Y.toFloat()..
                     IslandRightContract.MAX_ANCHOR_Y.toFloat(),
+                unit = "px",
                 enabled = settings.enabled,
             )
             SwitchPreference(
@@ -349,7 +350,7 @@ private fun BasicTab(
                 title = "自定义大岛长度",
                 enabled = settings.enabled,
             )
-            SliderPreference(
+            PreciseSliderPreference(
                 value = if (settings.bigWidth > 0) {
                     settings.bigWidth.toFloat()
                 } else {
@@ -372,6 +373,7 @@ private fun BasicTab(
                 },
                 valueRange = IslandRightContract.MIN_BIG_WIDTH.toFloat()..
                     IslandRightContract.MAX_BIG_WIDTH.toFloat(),
+                unit = "dp",
                 enabled = settings.enabled && settings.bigWidth > 0,
             )
         }
@@ -584,7 +586,7 @@ private fun StateCard(
                 title = IslandRightContract.STATE_NAMES[index],
                 enabled = settings.enabled,
             )
-            SliderPreference(
+            PreciseSliderPreference(
                 value = xDraft,
                 onValueChange = { value ->
                     xDraft = value
@@ -602,10 +604,11 @@ private fun StateCard(
                 valueText = "${signed(xDraft.roundToInt())} px",
                 valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
                     IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                unit = "px",
                 enabled = settings.enabled && state.enabled,
                 onClick = onSelect,
             )
-            SliderPreference(
+            PreciseSliderPreference(
                 value = yDraft,
                 onValueChange = { value ->
                     yDraft = value
@@ -623,6 +626,7 @@ private fun StateCard(
                 valueText = "${signed(yDraft.roundToInt())} px",
                 valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
                     IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                unit = "px",
                 enabled = settings.enabled && state.enabled,
                 onClick = onSelect,
             )
@@ -631,7 +635,7 @@ private fun StateCard(
                     text = "时间数字显示",
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                 )
-                SliderPreference(
+                PreciseSliderPreference(
                     value = timeXDraft,
                     onValueChange = { value ->
                         timeXDraft = value
@@ -650,10 +654,11 @@ private fun StateCard(
                     valueText = "${signed(timeXDraft.roundToInt())} px",
                     valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
                         IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
                     enabled = settings.enabled && state.enabled,
                     onClick = onSelect,
                 )
-                SliderPreference(
+                PreciseSliderPreference(
                     value = timeYDraft,
                     onValueChange = { value ->
                         timeYDraft = value
@@ -672,6 +677,7 @@ private fun StateCard(
                     valueText = "${signed(timeYDraft.roundToInt())} px",
                     valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
                         IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
                     enabled = settings.enabled && state.enabled,
                     onClick = onSelect,
                 )
@@ -682,7 +688,7 @@ private fun StateCard(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
             )
         }
-        SliderPreference(
+        PreciseSliderPreference(
             value = widthDraft,
             onValueChange = { value ->
                 widthDraft = value
@@ -718,6 +724,7 @@ private fun StateCard(
             } else {
                 IslandRightContract.widthMax(index).toFloat()
             }),
+            unit = "dp",
             enabled = settings.enabled && (lengthOnly || state.enabled),
             onClick = onSelect,
         )
