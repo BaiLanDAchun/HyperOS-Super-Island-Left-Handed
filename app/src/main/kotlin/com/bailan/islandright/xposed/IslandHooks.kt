@@ -1148,19 +1148,37 @@ object IslandHooks {
             !isChargingIsland(obj, context)
         val dx = if (active) Cfg.digitTimeDx().toFloat() else 0f
         val dy = if (active) Cfg.digitTimeDy().toFloat() else 0f
-        for (name in arrayOf("island_digit", "island_chronometer")) {
+        // Move the faded text layout rather than the TextViews themselves.
+        // The layout carries the edge fade; translating only its child can
+        // leave the fade/shade behind and produce a black patch.
+        for (name in arrayOf("fixed_width_fade_layout", "island_container_module_same_width_digit")) {
             val id = Reflect.id(context, name)
             if (id == 0) continue
-            val digit = obj.findViewById<View>(id) ?: continue
+            val textLayout = obj.findViewById<View>(id) ?: continue
             if (dx == 0f && dy == 0f) {
-                if (digitTimeApplied.remove(digit) != null) {
-                    if (digit.translationX != 0f) digit.translationX = 0f
-                    if (digit.translationY != 0f) digit.translationY = 0f
+                if (digitTimeApplied.remove(textLayout) != null) {
+                    if (textLayout.translationX != 0f) textLayout.translationX = 0f
+                    if (textLayout.translationY != 0f) textLayout.translationY = 0f
                 }
             } else {
-                if (digit.translationX != dx) digit.translationX = dx
-                if (digit.translationY != dy) digit.translationY = dy
-                digitTimeApplied[digit] = true
+                // A negative X offset moves the digits past the module's
+                // default left clip. Let containers inside the capsule draw
+                // the full string, while the capsule itself still clips to its
+                // rounded outline.
+                val capsule = Reflect.call(obj, "getBigIslandView") as? View
+                var parent = textLayout.parent
+                var depth = 0
+                while (parent is ViewGroup && depth < 8 &&
+                    (capsule == null || parent !== capsule)
+                ) {
+                    if (parent.clipChildren) parent.clipChildren = false
+                    if (parent.clipToPadding) parent.clipToPadding = false
+                    parent = parent.parent
+                    depth++
+                }
+                if (textLayout.translationX != dx) textLayout.translationX = dx
+                if (textLayout.translationY != dy) textLayout.translationY = dy
+                digitTimeApplied[textLayout] = true
             }
         }
     }
