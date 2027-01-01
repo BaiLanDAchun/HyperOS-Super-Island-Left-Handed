@@ -3,6 +3,7 @@ package com.bailan.islandright.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +42,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -102,6 +102,9 @@ private fun PreciseValueDialog(
     onConfirm: (Int) -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
+    val dark = isSystemInDarkTheme()
+    val dialogCardColor = if (dark) Color(0xFF2B2B2B) else scheme.surface
+    val dialogFieldColor = if (dark) Color(0xFF464646) else scheme.surfaceVariant
     val minValue = range.start.roundToInt()
     val maxValue = range.endInclusive.roundToInt()
     var text by remember(title, initialValue) {
@@ -138,11 +141,12 @@ private fun PreciseValueDialog(
                 .navigationBarsPadding(),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            Card(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 14.dp)
                     .clip(cardShape)
+                    .background(dialogCardColor)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -169,7 +173,7 @@ private fun PreciseValueDialog(
                             .fillMaxWidth()
                             .padding(top = 18.dp)
                             .clip(shape)
-                            .background(scheme.surfaceVariant)
+                            .background(dialogFieldColor)
                             .border(
                                 width = 2.dp,
                                 color = if (valid) scheme.primary else Color.Red.copy(alpha = 0.8f),
@@ -222,7 +226,7 @@ private fun PreciseValueDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(shape)
-                                .background(scheme.surfaceVariant)
+                                .background(dialogFieldColor)
                                 .clickable(onClick = onDismiss)
                                 .padding(vertical = 13.dp),
                             contentAlignment = Alignment.Center,
