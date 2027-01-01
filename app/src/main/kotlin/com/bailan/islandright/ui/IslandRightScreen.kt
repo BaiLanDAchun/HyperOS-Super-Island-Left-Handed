@@ -16,6 +16,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -50,7 +51,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -768,14 +773,28 @@ private fun SettingsHeader(
                     .width(40.dp)
                     .height(40.dp)
                     .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.CenterStart,
             ) {
-                Text(
-                    text = "‹",
-                    color = scheme.onSurface,
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.Light,
-                )
+                Canvas(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(24.dp),
+                ) {
+                    val path = Path().apply {
+                        moveTo(size.width * 0.62f, size.height * 0.17f)
+                        lineTo(size.width * 0.37f, size.height * 0.5f)
+                        lineTo(size.width * 0.62f, size.height * 0.83f)
+                    }
+                    drawPath(
+                        path = path,
+                        color = scheme.onSurface,
+                        style = Stroke(
+                            width = 2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
+                }
             }
             Spacer(Modifier.weight(1f))
             Box(
@@ -792,11 +811,14 @@ private fun SettingsHeader(
                 )
             }
         }
+        Spacer(Modifier.height(22.dp))
         Text(
             text = title,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 8.dp),
             color = scheme.onSurface,
-            fontSize = 30.sp,
+            fontSize = 32.sp,
             fontWeight = FontWeight.Medium,
         )
     }
