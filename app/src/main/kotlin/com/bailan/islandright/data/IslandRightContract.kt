@@ -100,11 +100,11 @@ object IslandRightContract {
     val STATE_WIDTH_MIN = listOf(120, 60, 60, 200, 120, 120, 60, 120, 120, 120)
     val STATE_WIDTH_MAX = listOf(300, 200, 200, 500, 300, 300, 200, 300, 300, 300)
 
-    /** Big, sub and charging length rows are length-only. */
-    val LENGTH_ONLY_STATE_INDICES = setOf(0, 2, 9)
+    /** Sub and charging length rows are length-only. Big length lives on the main page. */
+    val LENGTH_ONLY_STATE_INDICES = setOf(2, 9)
 
-    /** All styles are editable; big/sub/charge only expose length. */
-    val EDITABLE_STATE_INDICES = listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
+    /** Styles editable in the custom page; big length is controlled on the main page. */
+    val EDITABLE_STATE_INDICES = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9)
 
     const val PARAMS_FORMAT = "left-island-params"
     const val PARAMS_VERSION = 1
