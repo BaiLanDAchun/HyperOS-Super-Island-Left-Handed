@@ -71,6 +71,7 @@ object IslandHooks {
 
     private val main = Handler(Looper.getMainLooper())
     private val digitIsland = WeakHashMap<View, Boolean>()
+    private val digitTimeApplied = WeakHashMap<View, Boolean>()
     private val subIconApplied = WeakHashMap<View, Boolean>()
     private val softenedHideAlphaDelegates: MutableSet<Any> =
         java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(WeakHashMap()))
@@ -1094,6 +1095,7 @@ object IslandHooks {
                 if (areaLeft.translationX != dx) areaLeft.translationX = dx
                 if (areaLeft.translationY != dy) areaLeft.translationY = dy
             }
+            if (isDigitTextIsland(obj)) applyDigitTimeOffset(obj, context)
             shiftAppIcon(obj, context)
             applyFakeArtWave(obj, context, 0f, 0f, 0f, 0f)
             return
@@ -1136,6 +1138,33 @@ object IslandHooks {
      * one takes over. Keep its media items on the same custom offsets as the
      * real big island, otherwise they visibly shift when the views swap.
      */
+    /**
+     * Move only the functional-island time/countdown text, keeping the
+     * functional icon at its own separate offset.
+     */
+    private fun applyDigitTimeOffset(obj: Any?, context: Context) {
+        if (obj !is View) return
+        val active = Cfg.stateActive(Cfg.S_DIGIT_ICON, context) &&
+            !isChargingIsland(obj, context)
+        val dx = if (active) Cfg.digitTimeDx().toFloat() else 0f
+        val dy = if (active) Cfg.digitTimeDy().toFloat() else 0f
+        for (name in arrayOf("island_digit", "island_chronometer")) {
+            val id = Reflect.id(context, name)
+            if (id == 0) continue
+            val digit = obj.findViewById<View>(id) ?: continue
+            if (dx == 0f && dy == 0f) {
+                if (digitTimeApplied.remove(digit) != null) {
+                    if (digit.translationX != 0f) digit.translationX = 0f
+                    if (digit.translationY != 0f) digit.translationY = 0f
+                }
+            } else {
+                if (digit.translationX != dx) digit.translationX = dx
+                if (digit.translationY != dy) digit.translationY = dy
+                digitTimeApplied[digit] = true
+            }
+        }
+    }
+
     private fun applyFakeArtWave(
         obj: Any?,
         context: Context,

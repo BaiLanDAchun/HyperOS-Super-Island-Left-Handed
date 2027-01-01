@@ -16,6 +16,8 @@ object IslandRightContract {
     const val KEY_ANCHOR_Y = "y"
     const val KEY_LOG = "log"
     const val KEY_BIG_WIDTH = "big_width"
+    const val KEY_DIGIT_TIME_DX = "digit_time_dx"
+    const val KEY_DIGIT_TIME_DY = "digit_time_dy"
 
     /** Local-only: the cutout-derived left anchor is initialized only on the first app launch. */
     const val KEY_CUTOUT_INITIALIZED = "cutout_initialized"
@@ -146,6 +148,8 @@ data class IslandRightSettings(
     val anchorX: Int = IslandRightContract.DEFAULT_ANCHOR_X,
     val anchorY: Int = IslandRightContract.DEFAULT_ANCHOR_Y,
     val bigWidth: Int = IslandRightContract.DEFAULT_BIG_WIDTH,
+    val digitTimeDx: Int = 0,
+    val digitTimeDy: Int = 0,
     val states: Map<String, IslandStateSettings> = defaultStates(),
 ) {
     fun state(index: Int): IslandStateSettings =
@@ -201,6 +205,14 @@ data class IslandRightSettings(
                     IslandRightContract.MAX_BIG_WIDTH,
                 )
             },
+            digitTimeDx = digitTimeDx.coerceIn(
+                IslandRightContract.STATE_OFFSET_MIN,
+                IslandRightContract.STATE_OFFSET_MAX,
+            ),
+            digitTimeDy = digitTimeDy.coerceIn(
+                IslandRightContract.STATE_OFFSET_MIN,
+                IslandRightContract.STATE_OFFSET_MAX,
+            ),
             states = normalizedStates,
         )
     }

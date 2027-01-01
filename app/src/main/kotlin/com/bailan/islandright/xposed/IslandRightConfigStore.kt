@@ -108,6 +108,8 @@ object IslandRightConfigStore {
             bigWidth = values[IslandRightContract.KEY_BIG_WIDTH].asInt(
                 IslandRightContract.DEFAULT_BIG_WIDTH,
             ),
+            digitTimeDx = values[IslandRightContract.KEY_DIGIT_TIME_DX].asInt(0),
+            digitTimeDy = values[IslandRightContract.KEY_DIGIT_TIME_DY].asInt(0),
             states = states,
         ).normalized()
     }

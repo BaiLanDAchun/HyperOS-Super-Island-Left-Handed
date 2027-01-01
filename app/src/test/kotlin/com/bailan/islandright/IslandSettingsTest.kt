@@ -127,6 +127,16 @@ class IslandSettingsTest {
     }
 
     @Test
+    fun digitTimePositionIsExposedAndClamped() {
+        val normalized = IslandRightSettings(digitTimeDx = 9999, digitTimeDy = -9999).normalized()
+        assertEquals(IslandRightContract.STATE_OFFSET_MAX, normalized.digitTimeDx)
+        assertEquals(IslandRightContract.STATE_OFFSET_MIN, normalized.digitTimeDy)
+        Cfg.apply(IslandRightSettings(digitTimeDx = -12, digitTimeDy = 8))
+        assertEquals(-12, Cfg.digitTimeDx())
+        assertEquals(8, Cfg.digitTimeDy())
+    }
+
+    @Test
     fun chargeStyleIsPartOfStateList() {
         assertEquals(
             IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_CHARGE),

@@ -565,6 +565,13 @@ private fun StateCard(
     var widthDraft by remember(index, repository.revision, currentWidth) {
         mutableFloatStateOf(currentWidth.toFloat())
     }
+    val digitIconIndex = IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_DIGIT_ICON)
+    var timeXDraft by remember(index, repository.revision) {
+        mutableFloatStateOf(settings.digitTimeDx.toFloat())
+    }
+    var timeYDraft by remember(index, repository.revision) {
+        mutableFloatStateOf(settings.digitTimeDy.toFloat())
+    }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         if (!lengthOnly) {
@@ -619,6 +626,56 @@ private fun StateCard(
                 enabled = settings.enabled && state.enabled,
                 onClick = onSelect,
             )
+            if (index == digitIconIndex) {
+                SmallTitle(
+                    text = "时间数字显示",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                )
+                SliderPreference(
+                    value = timeXDraft,
+                    onValueChange = { value ->
+                        timeXDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.digitTimeDx) {
+                            repository.setDigitTimePosition(
+                                rounded,
+                                repository.settings.digitTimeDy,
+                            )
+                        }
+                    },
+                    title = "时间数字 X 偏移",
+                    valueText = "${signed(timeXDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                SliderPreference(
+                    value = timeYDraft,
+                    onValueChange = { value ->
+                        timeYDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.digitTimeDy) {
+                            repository.setDigitTimePosition(
+                                repository.settings.digitTimeDx,
+                                rounded,
+                            )
+                        }
+                    },
+                    title = "时间数字 Y 偏移",
+                    valueText = "${signed(timeYDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+            }
         } else {
             SmallTitle(
                 text = IslandRightContract.STATE_NAMES[index],

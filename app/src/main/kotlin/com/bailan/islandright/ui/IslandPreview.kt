@@ -199,6 +199,11 @@ private fun IslandPreviewCanvas(
         }
         val subIconShift = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_SUB_ICON), scale)
         val digitShift = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_DIGIT_ICON), scale)
+        val digitEnabled = settings.effectiveEnabled(
+            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_DIGIT_ICON),
+        )
+        val digitTimeShiftX = if (digitEnabled) (settings.digitTimeDx * scale).dp else 0.dp
+        val digitTimeShiftY = if (digitEnabled) (settings.digitTimeDy * scale).dp else 0.dp
         val appIconShift = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_APP_ICON), scale)
         val expShiftX = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_EXPANDED), scale)
         val expShiftY = elementShiftY(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_EXPANDED), scale)
@@ -332,6 +337,8 @@ private fun IslandPreviewCanvas(
                     digitShift = digitShift,
                     appShift = 0.dp,
                     highlightDigit = highlightIndex == 7,
+                    timeShiftX = digitTimeShiftX,
+                    timeShiftY = digitTimeShiftY,
                 )
             }
 
@@ -463,6 +470,8 @@ private fun BigCapsule(
     highlightWave: Boolean = false,
     highlightDigit: Boolean = false,
     highlightApp: Boolean = false,
+    timeShiftX: Dp = 0.dp,
+    timeShiftY: Dp = 0.dp,
 ) {
     Box(
         modifier = modifier
@@ -536,7 +545,8 @@ private fun BigCapsule(
                     text = "00:12",
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .padding(start = 44.dp),
+                        .padding(start = 44.dp)
+                        .offset(x = timeShiftX, y = timeShiftY),
                     color = Color.White.copy(alpha = 0.92f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,

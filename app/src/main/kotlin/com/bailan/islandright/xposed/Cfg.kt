@@ -14,6 +14,8 @@ private class LeftIslandSnapshot(
     val x: Int,
     val y: Int,
     val bigWidth: Int,
+    val digitTimeDx: Int,
+    val digitTimeDy: Int,
     val stateOn: BooleanArray,
     val dx: IntArray,
     val dy: IntArray,
@@ -80,6 +82,8 @@ object Cfg {
             x = normalized.anchorX,
             y = normalized.anchorY,
             bigWidth = normalized.bigWidth,
+            digitTimeDx = normalized.digitTimeDx,
+            digitTimeDy = normalized.digitTimeDy,
             stateOn = enabled,
             dx = dx,
             dy = dy,
@@ -135,6 +139,11 @@ object Cfg {
     fun appIconDx(): Int = offsetX(S_APP_ICON)
 
     fun appIconDy(): Int = offsetY(S_APP_ICON)
+
+    /** Position offsets for functional-island time/number text. */
+    fun digitTimeDx(): Int = snapshot.digitTimeDx
+
+    fun digitTimeDy(): Int = snapshot.digitTimeDy
 
     fun expDx(): Int = offsetX(S_EXP)
 

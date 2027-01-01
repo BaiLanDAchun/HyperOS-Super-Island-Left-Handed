@@ -157,6 +157,8 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
                     ?: IslandRightContract.DEFAULT_ANCHOR_Y,
                 bigWidth = (values[IslandRightContract.KEY_BIG_WIDTH] as? Number)?.toInt()
                     ?: IslandRightContract.DEFAULT_BIG_WIDTH,
+                digitTimeDx = (values[IslandRightContract.KEY_DIGIT_TIME_DX] as? Number)?.toInt() ?: 0,
+                digitTimeDy = (values[IslandRightContract.KEY_DIGIT_TIME_DY] as? Number)?.toInt() ?: 0,
                 states = states,
             ).normalized()
 
@@ -167,6 +169,8 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
             editor.putInt(IslandRightContract.KEY_ANCHOR_X, settings.anchorX)
             editor.putInt(IslandRightContract.KEY_ANCHOR_Y, settings.anchorY)
             editor.putInt(IslandRightContract.KEY_BIG_WIDTH, settings.bigWidth)
+            editor.putInt(IslandRightContract.KEY_DIGIT_TIME_DX, settings.digitTimeDx)
+            editor.putInt(IslandRightContract.KEY_DIGIT_TIME_DY, settings.digitTimeDy)
             editor.putBoolean(IslandRightContract.KEY_LOG, false)
             IslandRightContract.STATE_KEYS.forEachIndexed { index, key ->
                 val state = settings.state(index)
@@ -191,6 +195,8 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
             add(IslandRightContract.KEY_ANCHOR_X)
             add(IslandRightContract.KEY_ANCHOR_Y)
             add(IslandRightContract.KEY_BIG_WIDTH)
+            add(IslandRightContract.KEY_DIGIT_TIME_DX)
+            add(IslandRightContract.KEY_DIGIT_TIME_DY)
             add(IslandRightContract.KEY_LOG)
             addAll(IslandRightContract.STATE_KEYS.flatMap { key ->
                 listOf(

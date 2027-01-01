@@ -19,6 +19,8 @@ object IslandParamsJson {
         root.put("x", normalized.anchorX)
         root.put("y", normalized.anchorY)
         root.put(IslandRightContract.KEY_BIG_WIDTH, normalized.bigWidth)
+        root.put(IslandRightContract.KEY_DIGIT_TIME_DX, normalized.digitTimeDx)
+        root.put(IslandRightContract.KEY_DIGIT_TIME_DY, normalized.digitTimeDy)
         root.put("log", false)
 
         val states = JSONArray()
@@ -49,6 +51,8 @@ object IslandParamsJson {
                     IslandRightContract.KEY_BIG_WIDTH,
                     IslandRightContract.DEFAULT_BIG_WIDTH,
                 ),
+                digitTimeDx = root.optInt(IslandRightContract.KEY_DIGIT_TIME_DX, 0),
+                digitTimeDy = root.optInt(IslandRightContract.KEY_DIGIT_TIME_DY, 0),
             )
             val states = root.optJSONArray("states")
             if (states != null) {
