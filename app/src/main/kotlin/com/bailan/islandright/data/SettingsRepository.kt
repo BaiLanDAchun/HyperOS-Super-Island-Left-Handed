@@ -59,22 +59,7 @@ class SettingsRepository(context: Context) {
     }
 
     fun setStateWidth(index: Int, width: Int) {
-        var next = settings.withState(index, settings.state(index).copy(width = width))
-        // Media art/wave and sub/sub-icon share one physical capsule width.
-        val linked = when (index) {
-            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_ART),
-            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_WAVE) -> listOf(4, 5)
-            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_SUB),
-            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_SUB_ICON) -> listOf(2, 6)
-            else -> emptyList()
-        }
-        for (linkedIndex in linked) {
-            next = next.withState(
-                linkedIndex,
-                next.state(linkedIndex).copy(width = width),
-            )
-        }
-        update(next)
+        update(settings.withState(index, settings.state(index).copy(width = width)))
     }
 
     fun reset() {

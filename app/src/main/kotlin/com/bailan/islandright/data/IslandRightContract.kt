@@ -101,7 +101,8 @@ object IslandRightContract {
 
     /**
      * Per-style island length limits in dp. 0 in [IslandStateSettings.width]
-     * means "use the system / global default".
+     * means "leave the system width alone". Styles never borrow each other's
+     * width, and a style width never borrows the global big-island width.
      */
     val STATE_WIDTH_MIN = listOf(120, 60, 60, 200, 120, 120, 60, 120, 120, 120)
     val STATE_WIDTH_MAX = listOf(300, 200, 200, 500, 300, 300, 200, 300, 300, 300)

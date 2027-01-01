@@ -939,28 +939,29 @@ object IslandHooks {
         return Reflect.dp(context, widthDp).coerceIn(1, screenWidth)
     }
 
+    private fun hasAlbumArt(obj: Any?): Boolean {
+        val name = leftPicName(obj)?.lowercase() ?: return false
+        return name.contains("album") || name.contains("media") ||
+            name.contains("cover") || name.contains("music")
+    }
+
+    /**
+     * Resolve the width for the currently displayed style. A configured style
+     * width of 0 deliberately returns 0 (leave the system width alone) rather
+     * than borrowing another style's width or the global big-island width.
+     */
     private fun bigWidthForStyle(view: Any?, context: Context): Int {
         if (view == null) return Cfg.bigWidth()
-        val global = Cfg.bigWidth()
-        val chargeWidth = Cfg.stateWidth(Cfg.S_CHARGE)
-        val digitWidth = Cfg.stateWidth(Cfg.S_DIGIT_ICON)
-        val appWidth = Cfg.stateWidth(Cfg.S_APP_ICON)
-        val mediaWidth = Cfg.stateWidth(Cfg.S_ART).takeIf { it > 0 }
-            ?: Cfg.stateWidth(Cfg.S_WAVE)
-        if (chargeWidth <= 0 && digitWidth <= 0 && appWidth <= 0 && mediaWidth <= 0) {
-            return global
-        }
         if (isChargingIsland(view, context)) {
+            val chargeWidth = Cfg.stateWidth(Cfg.S_CHARGE)
             if (chargeWidth > 0) IslandLog.i("charge style width=$chargeWidth dp")
-            return if (chargeWidth > 0) chargeWidth else global
+            return chargeWidth
         }
-        if (digitWidth > 0 && isDigitTextIsland(view)) return digitWidth
-        if (appWidth > 0 && hasAppIcon(view, context)) return appWidth
-        val media = isMediaIsland(view)
-        if (mediaWidth > 0 && media) return mediaWidth
-        // AI / recording / timer islands are non-media big-island styles.
-        if (digitWidth > 0 && !media) return digitWidth
-        return global
+        if (isDigitTextIsland(view)) return Cfg.stateWidth(Cfg.S_DIGIT_ICON)
+        if (hasAlbumArt(view)) return Cfg.stateWidth(Cfg.S_ART)
+        if (hasAppIcon(view, context)) return Cfg.stateWidth(Cfg.S_APP_ICON)
+        if (isMediaIsland(view)) return Cfg.stateWidth(Cfg.S_WAVE)
+        return Cfg.bigWidth()
     }
 
     private fun isChargingIsland(obj: Any?, context: Context?): Boolean {
@@ -994,7 +995,7 @@ object IslandHooks {
         Reflect.setInt(self, "bigIslandViewWidthHasSmallIsland", widthPx)
         if (widthPx != lastBigWidthPx) {
             lastBigWidthPx = widthPx
-            IslandLog.i("big width=$widthPx (${Cfg.bigWidth()}dp)")
+            IslandLog.i("big width=$widthPx")
         }
     }
 
@@ -1004,7 +1005,11 @@ object IslandHooks {
         if (!Cfg.stateActive(Cfg.S_BIG, context)) return
         val hasSmall = Reflect.call(self, "hasSmallIsland") as? Boolean ?: false
         val desiredDp = if (hasSmall) {
-            Cfg.stateWidth(Cfg.S_SUB)
+            if (Cfg.stateActive(Cfg.S_SUB_ICON, context)) {
+                Cfg.stateWidth(Cfg.S_SUB_ICON)
+            } else {
+                Cfg.stateWidth(Cfg.S_SUB)
+            }
         } else {
             Cfg.stateWidth(Cfg.S_SMALL)
         }

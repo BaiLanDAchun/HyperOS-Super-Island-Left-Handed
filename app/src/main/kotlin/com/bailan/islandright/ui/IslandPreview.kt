@@ -126,25 +126,29 @@ private fun IslandPreviewCanvas(
         val previewHeight = maxHeight
         val enabled = settings.enabled
 
+        val systemBig = 150.dp
         val defaultBig = if (settings.enabled && settings.bigWidth > 0) {
             settings.bigWidth.dp.coerceAtMost(maxWidth)
         } else {
-            150.dp
+            systemBig
         }
         fun styleWidth(index: Int, fallback: Dp): Dp {
             val width = settings.state(index).width
             return if (width > 0) width.dp.coerceAtMost(maxWidth) else fallback
         }
         val bigWidth = when (scene) {
-            PreviewScene.ART -> styleWidth(4, defaultBig)
-            PreviewScene.WAVE -> styleWidth(5, defaultBig)
-            PreviewScene.DIGIT_ICON -> styleWidth(7, defaultBig)
-            PreviewScene.APP_ICON -> styleWidth(8, defaultBig)
-            PreviewScene.CHARGE -> styleWidth(9, defaultBig)
+            PreviewScene.ART -> styleWidth(4, systemBig)
+            PreviewScene.WAVE -> styleWidth(5, systemBig)
+            PreviewScene.DIGIT_ICON -> styleWidth(7, systemBig)
+            PreviewScene.APP_ICON -> styleWidth(8, systemBig)
+            PreviewScene.CHARGE -> styleWidth(9, systemBig)
             else -> defaultBig
         }
         val smallWidth = styleWidth(1, 96.dp)
-        val subWidth = styleWidth(2, 72.dp)
+        val subWidth = styleWidth(
+            if (scene == PreviewScene.DUAL && highlightIndex == 6) 6 else 2,
+            72.dp,
+        )
         val gap = 8.dp
         val previewWidth = maxWidth
         val expandedWidth = styleWidth(
