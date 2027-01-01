@@ -763,24 +763,34 @@ private fun SettingsHeader(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "‹",
+            Box(
                 modifier = Modifier
-                    .clickable(onClick = onBack)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                color = scheme.onSurface,
-                fontSize = 36.sp,
-                fontWeight = FontWeight.Light,
-            )
+                    .width(40.dp)
+                    .height(40.dp)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "‹",
+                    color = scheme.onSurface,
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.Light,
+                )
+            }
             Spacer(Modifier.weight(1f))
-            Text(
-                text = "⋮",
+            Box(
                 modifier = Modifier
-                    .clickable(onClick = onMenu)
-                    .padding(horizontal = 8.dp),
-                color = scheme.onSurface,
-                fontSize = 24.sp,
-            )
+                    .width(40.dp)
+                    .height(40.dp)
+                    .clickable(onClick = onMenu),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "⋮",
+                    color = scheme.onSurface,
+                    fontSize = 24.sp,
+                )
+            }
         }
         Text(
             text = title,
