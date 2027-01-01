@@ -456,7 +456,10 @@ private fun CustomTab(
             )
             Spacer(Modifier.height(4.dp))
             SectionTitle("实时预览")
-            IslandCustomPreviewCard(settings = settings, selectedIndex = activeState)
+            IslandCustomPreviewCard(
+                settings = settings,
+                selectedIndex = activeState,
+            )
             Spacer(Modifier.height(10.dp))
 
             Row(

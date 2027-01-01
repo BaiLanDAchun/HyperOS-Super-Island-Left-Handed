@@ -3,9 +3,13 @@ package com.bailan.islandright
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.Display
+import android.view.DisplayCutout
 import androidx.compose.runtime.mutableStateOf
 import com.bailan.islandright.data.IslandRightContract
 import com.bailan.islandright.data.IslandRightSettings
@@ -37,9 +41,55 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
 
     override fun onCreate() {
         super.onCreate()
+        initializeCutoutOnce()
         LauncherIcon.applyFromPreferences(this)
         XposedServiceHelper.registerListener(this)
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
+    }
+
+    /**
+     * The first launch initializes the anchor from the system camera cutout.
+     * After that the stored anchor belongs to the user and is never overwritten
+     * by the module.
+     */
+    private fun initializeCutoutOnce() {
+        if (prefs.getBoolean(IslandRightContract.KEY_CUTOUT_INITIALIZED, false)) return
+        val hasAnchor = prefs.contains(IslandRightContract.KEY_ANCHOR_X) ||
+            prefs.contains(IslandRightContract.KEY_ANCHOR_Y)
+        if (hasAnchor) {
+            val x = prefs.getInt(IslandRightContract.KEY_ANCHOR_X, IslandRightContract.DEFAULT_ANCHOR_X)
+            val y = prefs.getInt(IslandRightContract.KEY_ANCHOR_Y, IslandRightContract.DEFAULT_ANCHOR_Y)
+            if (x != IslandRightContract.DEFAULT_ANCHOR_X || y != IslandRightContract.DEFAULT_ANCHOR_Y) {
+                prefs.edit()
+                    .putBoolean(IslandRightContract.KEY_CUTOUT_INITIALIZED, true)
+                    .apply()
+                return
+            }
+        }
+        val center = readCutoutCenter()
+        val edit = prefs.edit()
+        if (center != null) {
+            edit.putInt(IslandRightContract.KEY_ANCHOR_X, center.first)
+            edit.putInt(IslandRightContract.KEY_ANCHOR_Y, center.second)
+        }
+        edit.putBoolean(IslandRightContract.KEY_CUTOUT_INITIALIZED, true).apply()
+    }
+
+    private fun readCutoutCenter(): Pair<Int, Int>? {
+        if (Build.VERSION.SDK_INT < 28) return null
+        return try {
+            val displayManager = getSystemService(DisplayManager::class.java)
+            val display = displayManager.getDisplay(Display.DEFAULT_DISPLAY) ?: return null
+            val cutout: DisplayCutout = display.cutout ?: return null
+            val rect = if (Build.VERSION.SDK_INT >= 29) {
+                cutout.boundingRectTop.takeIf { it.width() > 0 || it.height() > 0 }
+            } else {
+                null
+            } ?: cutout.boundingRects.minByOrNull { it.top * 10000 + it.left } ?: return null
+            rect.centerX() to rect.centerY()
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     override fun onServiceBind(service: XposedService) {

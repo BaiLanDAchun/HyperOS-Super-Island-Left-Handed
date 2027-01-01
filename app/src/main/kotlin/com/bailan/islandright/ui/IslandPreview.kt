@@ -54,8 +54,8 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private val MiuixBlue = Color(0xFF3482FF)
-private val Ink = Color(0xFF05070D)
+private val PreviewIslandColor = Color.Black
+private val PreviewIslandContent = Color.White
 
 internal enum class PreviewScene {
     MEDIA,
@@ -116,10 +116,11 @@ private fun IslandPreviewCanvas(
     val screenWidthPx = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
     val density = context.resources.displayMetrics.density
 
+    val scheme = MiuixTheme.colorScheme
+    val previewContent = scheme.onSurface
+
     BoxWithConstraints(
-        modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(Ink),
+        modifier = modifier.clip(RoundedCornerShape(22.dp)),
     ) {
         val scale = maxWidth.value / screenWidthPx
         val previewHeight = maxHeight
@@ -199,16 +200,6 @@ private fun IslandPreviewCanvas(
         val expShiftX = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_EXPANDED), scale)
         val expShiftY = elementShiftY(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_EXPANDED), scale)
 
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0xFF070A11), Color(0xFF03050A)),
-                    ),
-                ),
-        )
-
         val clockTarget = when {
             !enabled || scene == PreviewScene.EXPANDED -> 14.dp
             else -> (leftDp + sceneWidth + 6.dp).coerceAtMost(maxWidth - 42.dp)
@@ -223,7 +214,7 @@ private fun IslandPreviewCanvas(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .offset(x = clockStart, y = 11.dp),
-            color = Color.White.copy(alpha = 0.92f),
+            color = previewContent.copy(alpha = 0.92f),
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
         )
@@ -231,6 +222,7 @@ private fun IslandPreviewCanvas(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(end = 14.dp, top = 11.dp),
+            color = previewContent,
         )
 
         AnimatedContent(
@@ -318,6 +310,8 @@ private fun IslandPreviewCanvas(
                     subWidth = subWidth,
                     gap = gap,
                     iconShift = subIconShift,
+                    artShift = artShift,
+                    waveShift = waveShift,
                     highlightSubCapsule = highlightIndex == 2,
                     highlightSubIcon = highlightIndex == 6,
                 )
@@ -361,7 +355,7 @@ private fun IslandPreviewCanvas(
                         .height(capsuleHeight),
                     content = CapsuleContent.MEDIA,
                     artShift = artShift,
-                    waveShift = 0.dp,
+                    waveShift = waveShift,
                     digitShift = 0.dp,
                     appShift = 0.dp,
                     highlightArt = highlightIndex == 4,
@@ -375,7 +369,7 @@ private fun IslandPreviewCanvas(
                         .width(bigWidth)
                         .height(capsuleHeight),
                     content = CapsuleContent.MEDIA,
-                    artShift = 0.dp,
+                    artShift = artShift,
                     waveShift = waveShift,
                     digitShift = 0.dp,
                     appShift = 0.dp,
@@ -471,7 +465,7 @@ private fun BigCapsule(
         modifier = modifier
             .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
             .clip(CircleShape)
-            .background(Color.Black)
+            .background(PreviewIslandColor)
             .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
             .targetRing(highlightCapsule, CircleShape),
     ) {
@@ -486,15 +480,18 @@ private fun BigCapsule(
                         .clip(CircleShape)
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(MiuixBlue, Color(0xFF8BC2FF)),
+                                colors = listOf(
+                                    PreviewIslandContent.copy(alpha = 0.82f),
+                                    PreviewIslandContent.copy(alpha = 0.32f),
+                                ),
                             ),
                         )
                         .targetRing(highlightArt, CircleShape),
                 )
                 EqualizerIcon(
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 48.dp)
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 78.dp)
                         .offset(x = waveShift)
                         .width(24.dp)
                         .height(16.dp)
@@ -520,7 +517,7 @@ private fun BigCapsule(
                         .width(24.dp)
                         .height(20.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(MiuixBlue.copy(alpha = 0.22f))
+                        .background(PreviewIslandContent.copy(alpha = 0.18f))
                         .targetRing(highlightDigit, RoundedCornerShape(6.dp)),
                 ) {
                     Box(
@@ -529,7 +526,7 @@ private fun BigCapsule(
                             .width(10.dp)
                             .height(10.dp)
                             .clip(CircleShape)
-                            .background(MiuixBlue),
+                            .background(PreviewIslandContent),
                     )
                 }
                 Text(
@@ -553,7 +550,10 @@ private fun BigCapsule(
                         .clip(RoundedCornerShape(6.dp))
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(Color(0xFF63E6A5), Color(0xFF2BB673)),
+                                colors = listOf(
+                                    PreviewIslandContent.copy(alpha = 0.82f),
+                                    PreviewIslandContent.copy(alpha = 0.35f),
+                                ),
                             ),
                         )
                         .targetRing(highlightApp, RoundedCornerShape(6.dp)),
@@ -583,7 +583,7 @@ private fun SmallCapsule(
         modifier = modifier
             .shadow(elevation = 8.dp, shape = CircleShape, clip = false)
             .clip(CircleShape)
-            .background(Color.Black)
+            .background(PreviewIslandColor)
             .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
             .targetRing(highlightCapsule, CircleShape),
     ) {
@@ -596,7 +596,10 @@ private fun SmallCapsule(
                 .clip(RoundedCornerShape(5.dp))
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(Color(0xFFFFB74D), Color(0xFFFF8A65)),
+                        colors = listOf(
+                            PreviewIslandContent.copy(alpha = 0.85f),
+                            PreviewIslandContent.copy(alpha = 0.38f),
+                        ),
                     ),
                 )
                 .targetRing(highlightIcon, RoundedCornerShape(5.dp)),
@@ -619,6 +622,8 @@ private fun DualCapsule(
     subWidth: Dp,
     gap: Dp,
     iconShift: Dp,
+    artShift: Dp,
+    waveShift: Dp,
     highlightSubCapsule: Boolean = false,
     highlightSubIcon: Boolean = false,
 ) {
@@ -629,23 +634,30 @@ private fun DualCapsule(
                 .height(34.dp)
                 .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
                 .clip(CircleShape)
-                .background(Color.Black)
+                .background(PreviewIslandColor)
                 .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
         ) {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = 11.dp)
+                    .offset(x = artShift)
                     .size(20.dp)
                     .clip(CircleShape)
                     .background(
-                        Brush.linearGradient(colors = listOf(MiuixBlue, Color(0xFF8BC2FF))),
+                        Brush.linearGradient(
+                            colors = listOf(
+                                PreviewIslandContent.copy(alpha = 0.82f),
+                                PreviewIslandContent.copy(alpha = 0.32f),
+                            ),
+                        ),
                     ),
             )
             EqualizerIcon(
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 48.dp)
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 78.dp)
+                    .offset(x = waveShift)
                     .width(24.dp)
                     .height(16.dp),
             )
@@ -678,11 +690,7 @@ private fun ExpandedCardPreview(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF1A2740), Color(0xFF0D1424)),
-                ),
-            )
+            .background(PreviewIslandColor)
             .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
             .targetRing(highlight, RoundedCornerShape(22.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -693,7 +701,12 @@ private fun ExpandedCardPreview(
                     .size(38.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(
-                        Brush.linearGradient(colors = listOf(MiuixBlue, Color(0xFF8BC2FF))),
+                        Brush.linearGradient(
+                            colors = listOf(
+                                PreviewIslandContent.copy(alpha = 0.82f),
+                                PreviewIslandContent.copy(alpha = 0.32f),
+                            ),
+                        ),
                     ),
             )
             Spacer(Modifier.width(10.dp))
@@ -717,7 +730,7 @@ private fun ExpandedCardPreview(
                             .fillMaxWidth(0.42f)
                             .height(3.dp)
                             .clip(CircleShape)
-                            .background(MiuixBlue),
+                            .background(PreviewIslandContent),
                     )
                 }
             }
@@ -740,7 +753,7 @@ private fun EqualizerIcon(modifier: Modifier = Modifier) {
         heights.forEachIndexed { index, fraction ->
             val barHeight = size.height * fraction
             drawLine(
-                color = if (index == 1) Color.White else MiuixBlue,
+                color = PreviewIslandContent.copy(alpha = if (index == 1) 1f else 0.72f),
                 start = Offset(barWidth / 2 + index * (barWidth + gap), size.height),
                 end = Offset(barWidth / 2 + index * (barWidth + gap), size.height - barHeight),
                 strokeWidth = barWidth,
@@ -751,9 +764,9 @@ private fun EqualizerIcon(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StatusIcons(modifier: Modifier = Modifier) {
+private fun StatusIcons(modifier: Modifier = Modifier, color: Color) {
     Canvas(modifier = modifier.width(67.dp).height(14.dp)) {
-        val white = Color.White.copy(alpha = 0.86f)
+        val white = color.copy(alpha = 0.86f)
         val barWidth = 2.2.dp.toPx()
         val barGap = 1.6.dp.toPx()
         val heights = listOf(0.35f, 0.55f, 0.75f, 1f)
