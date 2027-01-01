@@ -3,7 +3,9 @@ package com.bailan.islandright.xposed
 import android.content.Context
 import android.graphics.Rect
 import android.graphics.Region
+import android.os.Bundle
 import android.os.Handler
+import android.service.notification.StatusBarNotification
 import android.os.Looper
 import android.util.Log
 import android.util.TypedValue
@@ -41,6 +43,12 @@ object IslandHooks {
     private const val UTILS = "miui.systemui.dynamicisland.DynamicIslandUtils"
     private const val PLUGIN_PACKAGE = "miui.systemui.plugin"
     private const val PLUGIN_FACTORY = "com.android.systemui.shared.plugins.PluginInstance\$PluginFactory"
+    private val XIAOMI_FUNCTION_PACKAGES = setOf(
+        "com.xiaomi.mirror",
+        "com.xiaomi.cast",
+        "com.xiaomi.milink",
+        "com.milink.service",
+    )
 
     private const val ANIM_WINDOW_MS = 600L
     private const val FAKE_EMPTY_WINDOW_MS = 1500L
@@ -960,7 +968,9 @@ object IslandHooks {
             if (chargeWidth > 0) IslandLog.i("charge style width=$chargeWidth dp")
             return chargeWidth
         }
-        if (isDigitTextIsland(view)) return Cfg.stateWidth(Cfg.S_DIGIT_ICON)
+        if (isDigitTextIsland(view) || isXiaomiFunctionIsland(view)) {
+            return Cfg.stateWidth(Cfg.S_DIGIT_ICON)
+        }
         if (hasAlbumArt(view)) return Cfg.stateWidth(Cfg.S_ART)
         if (hasAppIcon(view, context)) return Cfg.stateWidth(Cfg.S_APP_ICON)
         if (isMediaIsland(view)) return Cfg.stateWidth(Cfg.S_WAVE)
@@ -974,6 +984,34 @@ object IslandHooks {
         val view = obj.findViewById<View>(id)
         if (view != null && view.visibility == View.VISIBLE) return true
         return leftPicName(obj)?.contains("charger") == true
+    }
+
+    private fun islandPackage(obj: Any?): String? {
+        var current = obj
+        var depth = 0
+        while (current != null && depth < 6) {
+            try {
+                val data = Reflect.call(current, "getCurrentIslandData")
+                if (data != null) {
+                    val extras = Reflect.call(data, "getExtras") as? Bundle
+                    val pkg = extras?.getString("miui.pkg.name")
+                        ?: (extras?.getParcelable("miui.sbn") as? StatusBarNotification)?.packageName
+                    if (!pkg.isNullOrEmpty()) return pkg
+                }
+            } catch (_: Throwable) {
+            }
+            current = (current as? View)?.parent
+            depth++
+        }
+        return null
+    }
+
+    private fun isXiaomiFunctionIsland(obj: Any?): Boolean {
+        val pkg = islandPackage(obj) ?: return false
+        return pkg in XIAOMI_FUNCTION_PACKAGES ||
+            pkg.startsWith("com.xiaomi.mirror.") ||
+            pkg.startsWith("com.xiaomi.cast.") ||
+            pkg.startsWith("com.milink.")
     }
 
     private fun hasAppIcon(obj: Any?, context: Context?): Boolean {
@@ -1320,11 +1358,15 @@ object IslandHooks {
     private fun shiftAppIcon(obj: Any?, context: Context) {
         if (obj !is View) return
         try {
-            val leftPicName = leftPicName(obj) ?: return
-            if (leftPicName.contains("album") || leftPicName.contains("media") ||
-                leftPicName.contains("cover") || isDigitTextIsland(obj)
-            ) {
-                return
+            val castIsland = isXiaomiFunctionIsland(obj)
+            val leftPicName = leftPicName(obj)
+            if (!castIsland) {
+                if (leftPicName == null) return
+                if (leftPicName.contains("album") || leftPicName.contains("media") ||
+                    leftPicName.contains("cover") || isDigitTextIsland(obj)
+                ) {
+                    return
+                }
             }
             var icon: View? = null
             val names = arrayOf("island_app_icon", "island_icon", "island_fix_icon")
@@ -1339,9 +1381,18 @@ object IslandHooks {
                 }
             }
             if (icon == null) return
-            val active = Cfg.stateActive(Cfg.S_APP_ICON, context)
-            val dx = if (active) Cfg.appIconDx().toFloat() else 0f
-            val dy = if (active) Cfg.appIconDy().toFloat() else 0f
+            val stateIndex = if (castIsland) Cfg.S_DIGIT_ICON else Cfg.S_APP_ICON
+            val active = Cfg.stateActive(stateIndex, context)
+            val dx = if (active) {
+                if (castIsland) Cfg.digitIconDx().toFloat() else Cfg.appIconDx().toFloat()
+            } else {
+                0f
+            }
+            val dy = if (active) {
+                if (castIsland) Cfg.digitIconDy().toFloat() else Cfg.appIconDy().toFloat()
+            } else {
+                0f
+            }
             val changed = icon.translationX != dx || icon.translationY != dy
             if (icon.translationX != dx) icon.translationX = dx
             if (icon.translationY != dy) icon.translationY = dy
