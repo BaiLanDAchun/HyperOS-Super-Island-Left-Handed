@@ -6,8 +6,10 @@ import android.graphics.Region
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedInterface.Chain
 import io.github.libxposed.api.XposedModule
@@ -1144,6 +1146,21 @@ object IslandHooks {
      */
     private fun applyDigitTimeOffset(obj: Any?, context: Context) {
         if (obj !is View) return
+        val fixedDigitId = Reflect.id(context, "island_digit")
+        if (fixedDigitId != 0) {
+            val fixedDigit = obj.findViewById<View>(fixedDigitId)
+            if (fixedDigit is TextView) {
+                val currentSp = fixedDigit.textSize / fixedDigit.resources.displayMetrics.scaledDensity
+                if (fixedDigit.autoSizeTextType == TextView.AUTO_SIZE_TEXT_TYPE_NONE) {
+                    fixedDigit.setAutoSizeTextTypeUniformWithConfiguration(
+                        maxOf(6f, currentSp * 0.65f).toInt(),
+                        currentSp.toInt(),
+                        1,
+                        TypedValue.COMPLEX_UNIT_SP,
+                    )
+                }
+            }
+        }
         val active = Cfg.stateActive(Cfg.S_DIGIT_ICON, context) &&
             !isChargingIsland(obj, context)
         val dx = if (active) Cfg.digitTimeDx().toFloat() else 0f
