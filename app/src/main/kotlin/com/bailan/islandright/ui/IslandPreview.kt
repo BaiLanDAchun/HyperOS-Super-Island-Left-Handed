@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -95,6 +96,7 @@ internal fun IslandCustomPreviewCard(
         IslandPreviewCanvas(
             settings = settings,
             scene = scene,
+            highlightIndex = selectedIndex,
             modifier = Modifier
                 .padding(10.dp)
                 .fillMaxWidth()
@@ -108,6 +110,7 @@ private fun IslandPreviewCanvas(
     settings: IslandRightSettings,
     scene: PreviewScene,
     modifier: Modifier,
+    highlightIndex: Int? = null,
 ) {
     val context = LocalContext.current
     val screenWidthPx = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
@@ -285,6 +288,7 @@ private fun IslandPreviewCanvas(
                         .offset(x = expandedLeft, y = expandedTop)
                         .width(expandedWidth)
                         .height(68.dp),
+                    highlight = highlightIndex == 3,
                 )
             }
 
@@ -295,6 +299,7 @@ private fun IslandPreviewCanvas(
                         .width(smallWidth)
                         .height(capsuleHeight),
                     iconShift = 0.dp,
+                    highlightCapsule = highlightIndex == 1,
                 )
             }
 
@@ -305,8 +310,11 @@ private fun IslandPreviewCanvas(
                         .width(sceneWidth)
                         .height(capsuleHeight),
                     bigWidth = bigWidth,
+                    subWidth = subWidth,
                     gap = gap,
                     iconShift = subIconShift,
+                    highlightSubCapsule = highlightIndex == 2,
+                    highlightSubIcon = highlightIndex == 6,
                 )
             }
 
@@ -321,6 +329,7 @@ private fun IslandPreviewCanvas(
                     waveShift = 0.dp,
                     digitShift = digitShift,
                     appShift = 0.dp,
+                    highlightDigit = highlightIndex == 7,
                 )
             }
 
@@ -335,6 +344,7 @@ private fun IslandPreviewCanvas(
                     waveShift = 0.dp,
                     digitShift = 0.dp,
                     appShift = appIconShift,
+                    highlightApp = highlightIndex == 8,
                 )
             }
 
@@ -349,6 +359,7 @@ private fun IslandPreviewCanvas(
                     waveShift = 0.dp,
                     digitShift = 0.dp,
                     appShift = 0.dp,
+                    highlightArt = highlightIndex == 4,
                 )
             }
 
@@ -363,6 +374,7 @@ private fun IslandPreviewCanvas(
                     waveShift = waveShift,
                     digitShift = 0.dp,
                     appShift = 0.dp,
+                    highlightWave = highlightIndex == 5,
                 )
             }
 
@@ -377,6 +389,7 @@ private fun IslandPreviewCanvas(
                     waveShift = 0.dp,
                     digitShift = 0.dp,
                     appShift = 0.dp,
+                    highlightCapsule = highlightIndex == 9,
                 )
             }
 
@@ -391,6 +404,7 @@ private fun IslandPreviewCanvas(
                     waveShift = waveShift,
                     digitShift = 0.dp,
                     appShift = 0.dp,
+                    highlightCapsule = highlightIndex == 0,
                 )
             }
             }
@@ -412,6 +426,9 @@ private fun previewSceneFor(index: Int): PreviewScene = when (index) {
     9 -> PreviewScene.CHARGE
     else -> PreviewScene.MEDIA
 }
+
+private fun Modifier.targetRing(active: Boolean, shape: Shape): Modifier =
+    if (active) border(2.5.dp, Color.White, shape) else this
 
 private fun relativeDx(settings: IslandRightSettings, index: Int): Int =
     settings.state(index).dx - IslandRightContract.defaultDx(index)
@@ -439,13 +456,19 @@ private fun BigCapsule(
     waveShift: Dp,
     digitShift: Dp,
     appShift: Dp,
+    highlightCapsule: Boolean = false,
+    highlightArt: Boolean = false,
+    highlightWave: Boolean = false,
+    highlightDigit: Boolean = false,
+    highlightApp: Boolean = false,
 ) {
     Box(
         modifier = modifier
             .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
             .clip(CircleShape)
             .background(Color.Black)
-            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+            .targetRing(highlightCapsule, CircleShape),
     ) {
         when (content) {
             CapsuleContent.MEDIA -> {
@@ -460,7 +483,8 @@ private fun BigCapsule(
                             Brush.linearGradient(
                                 colors = listOf(MiuixBlue, Color(0xFF8BC2FF)),
                             ),
-                        ),
+                        )
+                        .targetRing(highlightArt, CircleShape),
                 )
                 EqualizerIcon(
                     modifier = Modifier
@@ -468,7 +492,8 @@ private fun BigCapsule(
                         .padding(start = 48.dp)
                         .offset(x = waveShift)
                         .width(24.dp)
-                        .height(16.dp),
+                        .height(16.dp)
+                        .targetRing(highlightWave, RoundedCornerShape(4.dp)),
                 )
                 Text(
                     text = "1:24",
@@ -490,7 +515,8 @@ private fun BigCapsule(
                         .width(24.dp)
                         .height(20.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(MiuixBlue.copy(alpha = 0.22f)),
+                        .background(MiuixBlue.copy(alpha = 0.22f))
+                        .targetRing(highlightDigit, RoundedCornerShape(6.dp)),
                 ) {
                     Box(
                         modifier = Modifier
@@ -524,7 +550,8 @@ private fun BigCapsule(
                             Brush.linearGradient(
                                 colors = listOf(Color(0xFF63E6A5), Color(0xFF2BB673)),
                             ),
-                        ),
+                        )
+                        .targetRing(highlightApp, RoundedCornerShape(6.dp)),
                 )
                 Text(
                     text = "导航中",
@@ -544,13 +571,16 @@ private fun BigCapsule(
 private fun SmallCapsule(
     modifier: Modifier,
     iconShift: Dp,
+    highlightCapsule: Boolean = false,
+    highlightIcon: Boolean = false,
 ) {
     Box(
         modifier = modifier
             .shadow(elevation = 8.dp, shape = CircleShape, clip = false)
             .clip(CircleShape)
             .background(Color.Black)
-            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+            .targetRing(highlightCapsule, CircleShape),
     ) {
         Box(
             modifier = Modifier
@@ -563,7 +593,8 @@ private fun SmallCapsule(
                     Brush.linearGradient(
                         colors = listOf(Color(0xFFFFB74D), Color(0xFFFF8A65)),
                     ),
-                ),
+                )
+                .targetRing(highlightIcon, RoundedCornerShape(5.dp)),
         )
         Text(
             text = "小岛",
@@ -580,8 +611,11 @@ private fun SmallCapsule(
 private fun DualCapsule(
     modifier: Modifier,
     bigWidth: Dp,
+    subWidth: Dp,
     gap: Dp,
     iconShift: Dp,
+    highlightSubCapsule: Boolean = false,
+    highlightSubIcon: Boolean = false,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -622,15 +656,20 @@ private fun DualCapsule(
         Spacer(Modifier.width(gap))
         SmallCapsule(
             modifier = Modifier
-                .width(72.dp)
+                .width(subWidth)
                 .height(34.dp),
             iconShift = iconShift,
+            highlightCapsule = highlightSubCapsule,
+            highlightIcon = highlightSubIcon,
         )
     }
 }
 
 @Composable
-private fun ExpandedCardPreview(modifier: Modifier) {
+private fun ExpandedCardPreview(
+    modifier: Modifier,
+    highlight: Boolean = false,
+) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
@@ -640,6 +679,7 @@ private fun ExpandedCardPreview(modifier: Modifier) {
                 ),
             )
             .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
+            .targetRing(highlight, RoundedCornerShape(22.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

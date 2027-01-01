@@ -72,7 +72,6 @@ object IslandHooks {
     private val main = Handler(Looper.getMainLooper())
     private val digitIsland = WeakHashMap<View, Boolean>()
     private val subIconApplied = WeakHashMap<View, Boolean>()
-    private val smallWidthBase = WeakHashMap<View, Int>()
     private val softenedHideAlphaDelegates: MutableSet<Any> =
         java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(WeakHashMap()))
     private val islandHideDepth = ThreadLocal<Int>()
@@ -957,7 +956,8 @@ object IslandHooks {
         if (chargeWidth <= 0 && digitWidth <= 0 && appWidth <= 0 && mediaWidth <= 0) {
             return global
         }
-        if (isChargingIsland(view)) {
+        if (isChargingIsland(view, context)) {
+            if (chargeWidth > 0) IslandLog.i("charge style width=$chargeWidth dp")
             return if (chargeWidth > 0) chargeWidth else global
         }
         if (digitWidth > 0 && isDigitTextIsland(view)) return digitWidth
@@ -969,8 +969,14 @@ object IslandHooks {
         return global
     }
 
-    private fun isChargingIsland(obj: Any?): Boolean =
-        leftPicName(obj)?.contains("charger") == true
+    private fun isChargingIsland(obj: Any?, context: Context?): Boolean {
+        if (obj !is View || context == null) return false
+        val id = Reflect.id(context, "charge_view")
+        if (id == 0) return false
+        val view = obj.findViewById<View>(id)
+        if (view != null && view.visibility == View.VISIBLE) return true
+        return leftPicName(obj)?.contains("charger") == true
+    }
 
     private fun hasAppIcon(obj: Any?, context: Context?): Boolean {
         if (obj !is View || context == null) return false
@@ -1002,20 +1008,14 @@ object IslandHooks {
         if (self !is View) return
         val context = self.context ?: return
         if (!Cfg.stateActive(Cfg.S_BIG, context)) return
-        val base = smallWidthBase.getOrPut(self) {
-            Reflect.getInt(self, "smallIslandViewWidth", 0)
-        }
         val hasSmall = Reflect.call(self, "hasSmallIsland") as? Boolean ?: false
         val desiredDp = if (hasSmall) {
             Cfg.stateWidth(Cfg.S_SUB)
         } else {
             Cfg.stateWidth(Cfg.S_SMALL)
         }
-        val widthPx = if (desiredDp > 0) {
-            Reflect.dp(context, desiredDp).coerceAtLeast(1)
-        } else {
-            base
-        }
+        if (desiredDp <= 0) return
+        val widthPx = Reflect.dp(context, desiredDp).coerceAtLeast(1)
         if (widthPx <= 0) return
         if (Reflect.getInt(self, "smallIslandViewWidth", -1) != widthPx) {
             Reflect.setInt(self, "smallIslandViewWidth", widthPx)
@@ -1023,8 +1023,10 @@ object IslandHooks {
         val smallView = Reflect.call(self, "getSmallIslandView") as? View
         val params = smallView?.layoutParams
         if (params != null && params.width != widthPx) {
+            // Do not requestLayout from inside the layout-update hook: the
+            // surrounding SystemUI pass is already laying out and an extra
+            // request can spin the charging animation.
             params.width = widthPx
-            smallView.requestLayout()
         }
     }
 
