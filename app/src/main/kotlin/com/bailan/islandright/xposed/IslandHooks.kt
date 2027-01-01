@@ -72,6 +72,7 @@ object IslandHooks {
     private val main = Handler(Looper.getMainLooper())
     private val digitIsland = WeakHashMap<View, Boolean>()
     private val subIconApplied = WeakHashMap<View, Boolean>()
+    private val smallWidthBase = WeakHashMap<View, Int>()
     private val softenedHideAlphaDelegates: MutableSet<Any> =
         java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(WeakHashMap()))
     private val islandHideDepth = ThreadLocal<Int>()
@@ -217,11 +218,17 @@ object IslandHooks {
 
         hookBefore(module, base, "updateBigIslandLayout", 0, "updateBigIslandLayoutBefore") { chain ->
             applyBigWidth(chain.thisObject)
+            applySmallWidth(chain.thisObject)
             chain.proceed()
         }
         hookAfter(module, base, "updateBigIslandLayout", 0, "updateBigIslandLayout") { chain, result ->
             applyArtWave(chain.thisObject)
             result
+        }
+        hookBefore(module, base, "updateExpandedSize", 3, "applyExpandedWidth") { chain ->
+            val args = chain.args.toTypedArray()
+            applyExpandedWidthBefore(chain.thisObject, args)
+            chain.proceed(args)
         }
         hookAfter(module, base, "updateExpandedSize", 3, "updateExpandedSize") { chain, result ->
             reapplyDelayed(chain.thisObject)
@@ -402,6 +409,7 @@ object IslandHooks {
             }
             hookBefore(module, content, "updateBigIslandLayout", 0, "updateBigIslandLayoutBefore") { chain ->
                 applyBigWidth(chain.thisObject)
+                applySmallWidth(chain.thisObject)
                 chain.proceed()
             }
             hookAfter(module, content, "updateBigIslandLayout", 0, "updateBigIslandLayout") { chain, result ->
@@ -583,7 +591,7 @@ object IslandHooks {
             val contentView = args.getOrNull(8)
             val contentIsNotView = contentView !is View
             if (args.size < 9 || width <= 0) return@hookBefore chain.proceed()
-            val customWidth = customBigWidthPx(context)
+            val customWidth = customBigWidthPx(context, contentView)
             if (!isMediaIsland(contentView)) {
                 val target = targetLeft(context, contentView)
                 // Let the system animate the width down to the cutout; only keep
@@ -929,18 +937,57 @@ object IslandHooks {
         Reflect.call(view, "calculateBigIslandY")
     }
 
-    private fun customBigWidthPx(context: Context?): Int {
+    private fun customBigWidthPx(context: Context?, view: Any? = null): Int {
         if (context == null || !Cfg.active(context)) return 0
-        val widthDp = Cfg.bigWidth()
+        val widthDp = bigWidthForStyle(view, context)
         if (widthDp <= 0) return 0
         val screenWidth = Reflect.screenWidth(context)
         if (screenWidth <= 0) return 0
         return Reflect.dp(context, widthDp).coerceIn(1, screenWidth)
     }
 
+    private fun bigWidthForStyle(view: Any?, context: Context): Int {
+        if (view == null) return Cfg.bigWidth()
+        val global = Cfg.bigWidth()
+        val chargeWidth = Cfg.stateWidth(Cfg.S_CHARGE)
+        val digitWidth = Cfg.stateWidth(Cfg.S_DIGIT_ICON)
+        val appWidth = Cfg.stateWidth(Cfg.S_APP_ICON)
+        val mediaWidth = Cfg.stateWidth(Cfg.S_ART).takeIf { it > 0 }
+            ?: Cfg.stateWidth(Cfg.S_WAVE)
+        if (chargeWidth <= 0 && digitWidth <= 0 && appWidth <= 0 && mediaWidth <= 0) {
+            return global
+        }
+        if (isChargingIsland(view)) {
+            return if (chargeWidth > 0) chargeWidth else global
+        }
+        if (digitWidth > 0 && isDigitTextIsland(view)) return digitWidth
+        if (appWidth > 0 && hasAppIcon(view, context)) return appWidth
+        val media = isMediaIsland(view)
+        if (mediaWidth > 0 && media) return mediaWidth
+        // AI / recording / timer islands are non-media big-island styles.
+        if (digitWidth > 0 && !media) return digitWidth
+        return global
+    }
+
+    private fun isChargingIsland(obj: Any?): Boolean =
+        leftPicName(obj)?.contains("charger") == true
+
+    private fun hasAppIcon(obj: Any?, context: Context?): Boolean {
+        if (obj !is View || context == null) return false
+        for (name in arrayOf("island_app_icon", "island_icon", "island_fix_icon")) {
+            val id = Reflect.id(context, name)
+            if (id == 0) continue
+            val candidate = obj.findViewById<View>(id)
+            if (candidate != null && candidate.visibility == View.VISIBLE && candidate.width > 0) {
+                return true
+            }
+        }
+        return false
+    }
+
     private fun applyBigWidth(self: Any?) {
         val context = Reflect.contextOf(self) ?: return
-        val widthPx = customBigWidthPx(context)
+        val widthPx = customBigWidthPx(context, self)
         if (widthPx <= 0) return
 
         Reflect.setInt(self, "bigIslandViewWidth", widthPx)
@@ -949,6 +996,45 @@ object IslandHooks {
             lastBigWidthPx = widthPx
             IslandLog.i("big width=$widthPx (${Cfg.bigWidth()}dp)")
         }
+    }
+
+    private fun applySmallWidth(self: Any?) {
+        if (self !is View) return
+        val context = self.context ?: return
+        if (!Cfg.stateActive(Cfg.S_BIG, context)) return
+        val base = smallWidthBase.getOrPut(self) {
+            Reflect.getInt(self, "smallIslandViewWidth", 0)
+        }
+        val hasSmall = Reflect.call(self, "hasSmallIsland") as? Boolean ?: false
+        val desiredDp = if (hasSmall) {
+            Cfg.stateWidth(Cfg.S_SUB)
+        } else {
+            Cfg.stateWidth(Cfg.S_SMALL)
+        }
+        val widthPx = if (desiredDp > 0) {
+            Reflect.dp(context, desiredDp).coerceAtLeast(1)
+        } else {
+            base
+        }
+        if (widthPx <= 0) return
+        if (Reflect.getInt(self, "smallIslandViewWidth", -1) != widthPx) {
+            Reflect.setInt(self, "smallIslandViewWidth", widthPx)
+        }
+        val smallView = Reflect.call(self, "getSmallIslandView") as? View
+        val params = smallView?.layoutParams
+        if (params != null && params.width != widthPx) {
+            params.width = widthPx
+            smallView.requestLayout()
+        }
+    }
+
+    private fun applyExpandedWidthBefore(self: Any?, args: Array<Any?>) {
+        val context = Reflect.contextOf(self) ?: return
+        if (!Cfg.stateActive(Cfg.S_BIG, context)) return
+        val widthDp = Cfg.stateWidth(Cfg.S_EXP)
+        if (widthDp <= 0) return
+        val widthPx = Reflect.dp(context, widthDp)
+        args[0] = widthPx
     }
 
     // ---------------------------------------------------------------------
@@ -1539,6 +1625,7 @@ object IslandHooks {
             Reflect.setFloat(obj, "pendingCutoutY", bigY)
         }
         applyArtWave(obj)
+        applySmallWidth(obj)
         val expandedView = Reflect.call(obj, "getExpandedView")
         if (expandedView is View) {
             val dx = if (Cfg.stateActive(Cfg.S_EXP, context)) Cfg.expDx().toFloat() else 0f

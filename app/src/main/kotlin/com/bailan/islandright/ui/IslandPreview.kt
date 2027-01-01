@@ -66,6 +66,7 @@ internal enum class PreviewScene {
     DUAL,
     DIGIT_ICON,
     APP_ICON,
+    CHARGE,
 }
 
 @Composable
@@ -121,16 +122,31 @@ private fun IslandPreviewCanvas(
         val previewHeight = maxHeight
         val enabled = settings.enabled
 
-        val bigWidth = if (settings.enabled && settings.bigWidth > 0) {
+        val defaultBig = if (settings.enabled && settings.bigWidth > 0) {
             settings.bigWidth.dp.coerceAtMost(maxWidth)
         } else {
             150.dp
         }
-        val smallWidth = 96.dp
-        val subWidth = 72.dp
+        fun styleWidth(index: Int, fallback: Dp): Dp {
+            val width = settings.state(index).width
+            return if (width > 0) width.dp.coerceAtMost(maxWidth) else fallback
+        }
+        val bigWidth = when (scene) {
+            PreviewScene.ART -> styleWidth(4, defaultBig)
+            PreviewScene.WAVE -> styleWidth(5, defaultBig)
+            PreviewScene.DIGIT_ICON -> styleWidth(7, defaultBig)
+            PreviewScene.APP_ICON -> styleWidth(8, defaultBig)
+            PreviewScene.CHARGE -> styleWidth(9, defaultBig)
+            else -> defaultBig
+        }
+        val smallWidth = styleWidth(1, 96.dp)
+        val subWidth = styleWidth(2, 72.dp)
         val gap = 6.dp
         val previewWidth = maxWidth
-        val expandedWidth = (maxWidth - 28.dp).coerceAtMost(360.dp)
+        val expandedWidth = styleWidth(
+            3,
+            (maxWidth - 28.dp).coerceAtMost(360.dp),
+        )
 
         val sceneWidth = when (scene) {
             PreviewScene.SMALL -> smallWidth
@@ -350,6 +366,20 @@ private fun IslandPreviewCanvas(
                 )
             }
 
+            PreviewScene.CHARGE -> {
+                BigCapsule(
+                    modifier = Modifier
+                        .offset(x = leftDp, y = topDp)
+                        .width(bigWidth)
+                        .height(capsuleHeight),
+                    content = CapsuleContent.DIGIT,
+                    artShift = 0.dp,
+                    waveShift = 0.dp,
+                    digitShift = 0.dp,
+                    appShift = 0.dp,
+                )
+            }
+
             PreviewScene.MEDIA -> {
                 BigCapsule(
                     modifier = Modifier
@@ -372,12 +402,14 @@ private fun IslandPreviewCanvas(
 private fun previewSceneFor(index: Int): PreviewScene = when (index) {
     0 -> PreviewScene.MEDIA
     1 -> PreviewScene.SMALL
+    2 -> PreviewScene.DUAL
     3 -> PreviewScene.EXPANDED
     4 -> PreviewScene.ART
     5 -> PreviewScene.WAVE
     6 -> PreviewScene.DUAL
     7 -> PreviewScene.DIGIT_ICON
     8 -> PreviewScene.APP_ICON
+    9 -> PreviewScene.CHARGE
     else -> PreviewScene.MEDIA
 }
 

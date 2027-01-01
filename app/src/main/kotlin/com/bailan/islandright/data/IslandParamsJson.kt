@@ -30,6 +30,7 @@ object IslandParamsJson {
             item.put("on", state.enabled)
             item.put("dx", state.dx)
             item.put("dy", state.dy)
+            item.put("width", state.width)
             states.put(item)
         }
         root.put("states", states)
@@ -64,6 +65,7 @@ object IslandParamsJson {
                             enabled = item.optBoolean("on", current.enabled),
                             dx = item.optInt("dx", 0),
                             dy = item.optInt("dy", 0),
+                            width = item.optInt("width", 0),
                         ),
                     )
                 }

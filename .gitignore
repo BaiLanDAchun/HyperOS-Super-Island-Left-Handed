@@ -27,6 +27,12 @@ dist/
 # Signing material (never commit)
 keystore.properties
 keystore/
+signing/
 *.jks
 *.keystore
 *.p12
+
+# Local release artifacts and reference analysis
+release/
+tools/
+backups/

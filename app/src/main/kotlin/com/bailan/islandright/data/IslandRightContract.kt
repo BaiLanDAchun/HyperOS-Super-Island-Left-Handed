@@ -47,6 +47,7 @@ object IslandRightContract {
     const val STATE_SUB_ICON = "subicon"
     const val STATE_DIGIT_ICON = "digiticon"
     const val STATE_APP_ICON = "appicon"
+    const val STATE_CHARGE = "charge"
 
     val STATE_KEYS = listOf(
         STATE_BIG,
@@ -58,6 +59,7 @@ object IslandRightContract {
         STATE_SUB_ICON,
         STATE_DIGIT_ICON,
         STATE_APP_ICON,
+        STATE_CHARGE,
     )
 
     val STATE_NAMES = listOf(
@@ -70,6 +72,7 @@ object IslandRightContract {
         "副岛图标",
         "功能性软件岛内图标",
         "第三方软件岛内图标",
+        "充电岛",
     )
 
     val STATE_HINTS = listOf(
@@ -82,15 +85,26 @@ object IslandRightContract {
         "副岛胶囊里的图标位置（相对副岛）",
         "包含录音、倒计时、秒表等系统功能的图标位置",
         "功能性软件岛里的 App 图标位置",
+        "充电 / 快充状态下的岛屿长度",
     )
 
     /** Built-in defaults mirrored from the reference module. */
-    val DEFAULT_STATE_ENABLED = listOf(true, true, false, true, true, true, true, true, true)
-    val DEFAULT_STATE_DX = listOf(0, 0, 0, 0, 54, -187, 0, 0, 4)
-    val DEFAULT_STATE_DY = listOf(0, 0, 0, 0, 0, 0, 0, 0, 0)
+    val DEFAULT_STATE_ENABLED = listOf(true, true, false, true, true, true, true, true, true, true)
+    val DEFAULT_STATE_DX = listOf(0, 0, 0, 0, 54, -187, 0, 0, 4, 0)
+    val DEFAULT_STATE_DY = listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-    /** States shown as editable rows (the sub island is always fixed in the hook). */
-    val EDITABLE_STATE_INDICES = listOf(1, 3, 4, 5, 6, 7, 8)
+    /**
+     * Per-style island length limits in dp. 0 in [IslandStateSettings.width]
+     * means "use the system / global default".
+     */
+    val STATE_WIDTH_MIN = listOf(120, 60, 60, 200, 120, 120, 60, 120, 120, 120)
+    val STATE_WIDTH_MAX = listOf(300, 200, 200, 500, 300, 300, 200, 300, 300, 300)
+
+    /** Big, sub and charging length rows are length-only. */
+    val LENGTH_ONLY_STATE_INDICES = setOf(0, 2, 9)
+
+    /** All styles are editable; big/sub/charge only expose length. */
+    val EDITABLE_STATE_INDICES = listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
 
     const val PARAMS_FORMAT = "left-island-params"
     const val PARAMS_VERSION = 1
@@ -98,13 +112,17 @@ object IslandRightContract {
     fun stateEnabledKey(index: Int): String = "${STATE_KEYS[index]}_on"
     fun stateDxKey(index: Int): String = "${STATE_KEYS[index]}_dx"
     fun stateDyKey(index: Int): String = "${STATE_KEYS[index]}_dy"
+    fun stateWidthKey(index: Int): String = "${STATE_KEYS[index]}_width"
     fun stateEnabledKey(key: String): String = "${key}_on"
     fun stateDxKey(key: String): String = "${key}_dx"
     fun stateDyKey(key: String): String = "${key}_dy"
+    fun stateWidthKey(key: String): String = "${key}_width"
 
     fun defaultDx(index: Int): Int = DEFAULT_STATE_DX[index]
     fun defaultDy(index: Int): Int = DEFAULT_STATE_DY[index]
     fun defaultEnabled(index: Int): Boolean = DEFAULT_STATE_ENABLED[index]
+    fun widthMin(index: Int): Int = STATE_WIDTH_MIN[index]
+    fun widthMax(index: Int): Int = STATE_WIDTH_MAX[index]
 }
 
 /** Absolute per-state offsets, matching the reference JSON. */
@@ -113,6 +131,7 @@ data class IslandStateSettings(
     val enabled: Boolean,
     val dx: Int,
     val dy: Int,
+    val width: Int = 0,
 )
 
 data class IslandRightSettings(
@@ -148,6 +167,14 @@ data class IslandRightSettings(
                     IslandRightContract.STATE_OFFSET_MIN,
                     IslandRightContract.STATE_OFFSET_MAX,
                 ),
+                width = if (current.width <= 0) {
+                    0
+                } else {
+                    current.width.coerceIn(
+                        IslandRightContract.widthMin(index),
+                        IslandRightContract.widthMax(index),
+                    )
+                },
             )
         }.toMap()
         return copy(

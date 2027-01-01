@@ -77,6 +77,8 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
                         ?: default.dx,
                     dy = (values[IslandRightContract.stateDyKey(key)] as? Number)?.toInt()
                         ?: default.dy,
+                    width = (values[IslandRightContract.stateWidthKey(key)] as? Number)?.toInt()
+                        ?: 0,
                 )
             }.toMap()
             val settings = IslandRightSettings(
@@ -104,6 +106,7 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
                 editor.putBoolean(IslandRightContract.stateEnabledKey(key), state.enabled)
                 editor.putInt(IslandRightContract.stateDxKey(key), state.dx)
                 editor.putInt(IslandRightContract.stateDyKey(key), state.dy)
+                editor.putInt(IslandRightContract.stateWidthKey(key), state.width)
             }
             if (!editor.commit()) {
                 Log.w(TAG, "RemotePreferences commit returned false")
@@ -127,6 +130,7 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
                     IslandRightContract.stateEnabledKey(key),
                     IslandRightContract.stateDxKey(key),
                     IslandRightContract.stateDyKey(key),
+                    IslandRightContract.stateWidthKey(key),
                 )
             })
         }

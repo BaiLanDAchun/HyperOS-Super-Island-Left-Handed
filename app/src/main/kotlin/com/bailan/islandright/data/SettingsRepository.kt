@@ -58,6 +58,25 @@ class SettingsRepository(context: Context) {
         update(settings.withState(index, current.copy(dy = dy)))
     }
 
+    fun setStateWidth(index: Int, width: Int) {
+        var next = settings.withState(index, settings.state(index).copy(width = width))
+        // Media art/wave and sub/sub-icon share one physical capsule width.
+        val linked = when (index) {
+            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_ART),
+            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_WAVE) -> listOf(4, 5)
+            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_SUB),
+            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_SUB_ICON) -> listOf(2, 6)
+            else -> emptyList()
+        }
+        for (linkedIndex in linked) {
+            next = next.withState(
+                linkedIndex,
+                next.state(linkedIndex).copy(width = width),
+            )
+        }
+        update(next)
+    }
+
     fun reset() {
         update(IslandRightSettings())
         revision++
@@ -86,6 +105,7 @@ class SettingsRepository(context: Context) {
                     putBoolean(IslandRightContract.stateEnabledKey(key), state.enabled)
                     putInt(IslandRightContract.stateDxKey(key), state.dx)
                     putInt(IslandRightContract.stateDyKey(key), state.dy)
+                    putInt(IslandRightContract.stateWidthKey(key), state.width)
                 }
             }
             .apply()
@@ -104,6 +124,8 @@ class SettingsRepository(context: Context) {
                     ?: default.dx,
                 dy = (values[IslandRightContract.stateDyKey(key)] as? Number)?.toInt()
                     ?: default.dy,
+                width = (values[IslandRightContract.stateWidthKey(key)] as? Number)?.toInt()
+                    ?: 0,
             )
         }.toMap()
         return IslandRightSettings(

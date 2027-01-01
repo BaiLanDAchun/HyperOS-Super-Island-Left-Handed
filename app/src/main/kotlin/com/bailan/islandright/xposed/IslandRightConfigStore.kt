@@ -92,6 +92,7 @@ object IslandRightConfigStore {
                 enabled = values[IslandRightContract.stateEnabledKey(key)].asBoolean(default.enabled),
                 dx = values[IslandRightContract.stateDxKey(key)].asInt(default.dx),
                 dy = values[IslandRightContract.stateDyKey(key)].asInt(default.dy),
+                width = values[IslandRightContract.stateWidthKey(key)].asInt(0),
             )
         }.toMap()
         return IslandRightSettings(

@@ -36,7 +36,7 @@ android {
 
     signingConfigs {
         create("release") {
-            val propsFile = rootProject.file("keystore.properties")
+            val propsFile = rootProject.file("signing/keystore.properties")
             val props = Properties()
             if (propsFile.exists()) props.load(propsFile.inputStream())
             val store = props.getProperty("storeFile")

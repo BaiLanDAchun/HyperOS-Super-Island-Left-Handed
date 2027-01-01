@@ -98,6 +98,44 @@ class IslandSettingsTest {
     }
 
     @Test
+    fun normalizedClampsPerStyleWidths() {
+        val normalized = IslandRightSettings(
+            states = mapOf(
+                IslandRightContract.STATE_SMALL to IslandStateSettings("small", true, 0, 0, width = 999),
+                IslandRightContract.STATE_ART to IslandStateSettings("art", true, 0, 0, width = 10),
+                IslandRightContract.STATE_CHARGE to IslandStateSettings("charge", true, 0, 0, width = 500),
+            ),
+        ).normalized()
+        assertEquals(IslandRightContract.widthMax(1), normalized.state(1).width)
+        assertEquals(IslandRightContract.widthMin(4), normalized.state(4).width)
+        assertEquals(IslandRightContract.widthMax(9), normalized.state(9).width)
+    }
+
+    @Test
+    fun cfgExposesPerStyleWidths() {
+        Cfg.apply(
+            IslandRightSettings(
+                states = mapOf(
+                    IslandRightContract.STATE_SMALL to IslandStateSettings("small", true, 0, 0, width = 120),
+                    IslandRightContract.STATE_CHARGE to IslandStateSettings("charge", true, 0, 0, width = 180),
+                ),
+            ),
+        )
+        assertEquals(120, Cfg.stateWidth(1))
+        assertEquals(180, Cfg.stateWidth(Cfg.S_CHARGE))
+        assertEquals(0, Cfg.stateWidth(Cfg.S_SUB))
+    }
+
+    @Test
+    fun chargeStyleIsPartOfStateList() {
+        assertEquals(
+            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_CHARGE),
+            Cfg.S_CHARGE,
+        )
+        assertTrue(IslandRightSettings().state(Cfg.S_CHARGE).enabled)
+    }
+
+    @Test
     fun effectiveEnabledRespectsGlobalAndPerStateSwitches() {
         val off = IslandRightSettings(enabled = false)
         assertFalse(off.effectiveEnabled(0))

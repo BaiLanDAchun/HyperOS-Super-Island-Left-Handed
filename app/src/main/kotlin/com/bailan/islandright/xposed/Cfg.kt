@@ -17,6 +17,7 @@ private class LeftIslandSnapshot(
     val stateOn: BooleanArray,
     val dx: IntArray,
     val dy: IntArray,
+    val width: IntArray,
 )
 
 /**
@@ -37,6 +38,7 @@ object Cfg {
     const val S_SUB_ICON = 6
     const val S_DIGIT_ICON = 7
     const val S_APP_ICON = 8
+    const val S_CHARGE = 9
 
     val STATE_KEYS = IslandRightContract.STATE_KEYS
     val STATE_NAMES = IslandRightContract.STATE_NAMES
@@ -53,6 +55,7 @@ object Cfg {
         val enabled = BooleanArray(IslandRightContract.STATE_KEYS.size)
         val dx = IntArray(IslandRightContract.STATE_KEYS.size)
         val dy = IntArray(IslandRightContract.STATE_KEYS.size)
+        val width = IntArray(IslandRightContract.STATE_KEYS.size)
         IslandRightContract.STATE_KEYS.forEachIndexed { index, _ ->
             val state = normalized.state(index)
             if (index == S_BIG) {
@@ -62,6 +65,7 @@ object Cfg {
                 enabled[index] = true
                 dx[index] = 0
                 dy[index] = 0
+                width[index] = normalized.bigWidth
                 return@forEachIndexed
             }
             // The sub island follows the big island; the reference module never
@@ -69,6 +73,7 @@ object Cfg {
             enabled[index] = index != S_SUB && state.enabled
             dx[index] = state.dx.coerceIn(OFFSET_MIN, OFFSET_MAX)
             dy[index] = state.dy.coerceIn(OFFSET_MIN, OFFSET_MAX)
+            width[index] = state.width
         }
         return LeftIslandSnapshot(
             on = normalized.enabled,
@@ -78,6 +83,7 @@ object Cfg {
             stateOn = enabled,
             dx = dx,
             dy = dy,
+            width = width,
         )
     }
 
@@ -95,6 +101,11 @@ object Cfg {
 
     /** Big-island width in dp; 0 means the system default. */
     fun bigWidth(): Int = snapshot.bigWidth
+
+    /** Per-style length in dp; 0 keeps the system / global default. */
+    fun stateWidth(i: Int): Int = snapshot.width.getOrElse(i) { 0 }
+
+    fun stateWidth(i: Int, fallback: Int): Int = stateWidth(i).let { if (it > 0) it else fallback }
 
     fun stateOn(i: Int): Boolean {
         val current = snapshot

@@ -549,65 +549,116 @@ private fun StateCard(
     onSelect: () -> Unit,
 ) {
     val state = settings.state(index)
+    val lengthOnly = index in IslandRightContract.LENGTH_ONLY_STATE_INDICES
     val relativeX = state.dx - IslandRightContract.defaultDx(index)
     val relativeY = state.dy - IslandRightContract.defaultDy(index)
+    val currentWidth = if (index == 0) settings.bigWidth else state.width
     var xDraft by remember(index, repository.revision) {
         mutableFloatStateOf(relativeX.toFloat())
     }
     var yDraft by remember(index, repository.revision) {
         mutableFloatStateOf(relativeY.toFloat())
     }
+    var widthDraft by remember(index, repository.revision, currentWidth) {
+        mutableFloatStateOf(currentWidth.toFloat())
+    }
 
     Card(modifier = Modifier.fillMaxWidth()) {
-        SwitchPreference(
-            checked = state.enabled,
-            onCheckedChange = { enabled ->
-                repository.setStateEnabled(index, enabled)
-                if (enabled) onSelect()
-            },
-            title = IslandRightContract.STATE_NAMES[index],
-            enabled = settings.enabled,
-        )
+        if (!lengthOnly) {
+            SwitchPreference(
+                checked = state.enabled,
+                onCheckedChange = { enabled ->
+                    repository.setStateEnabled(index, enabled)
+                    if (enabled) onSelect()
+                },
+                title = IslandRightContract.STATE_NAMES[index],
+                enabled = settings.enabled,
+            )
+            SliderPreference(
+                value = xDraft,
+                onValueChange = { value ->
+                    xDraft = value
+                    val rounded = value.roundToInt()
+                    val absolute = (IslandRightContract.defaultDx(index) + rounded)
+                        .coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                    if (absolute != repository.settings.state(index).dx) {
+                        repository.setStateDx(index, absolute)
+                    }
+                },
+                title = "X 偏移",
+                valueText = "${signed(xDraft.roundToInt())} px",
+                valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                    IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                enabled = settings.enabled && state.enabled,
+                onClick = onSelect,
+            )
+            SliderPreference(
+                value = yDraft,
+                onValueChange = { value ->
+                    yDraft = value
+                    val rounded = value.roundToInt()
+                    val absolute = (IslandRightContract.defaultDy(index) + rounded)
+                        .coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                    if (absolute != repository.settings.state(index).dy) {
+                        repository.setStateDy(index, absolute)
+                    }
+                },
+                title = "Y 偏移",
+                valueText = "${signed(yDraft.roundToInt())} px",
+                valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                    IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                enabled = settings.enabled && state.enabled,
+                onClick = onSelect,
+            )
+        } else {
+            SmallTitle(
+                text = IslandRightContract.STATE_NAMES[index],
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+        }
         SliderPreference(
-            value = xDraft,
+            value = widthDraft,
             onValueChange = { value ->
-                xDraft = value
+                widthDraft = value
                 val rounded = value.roundToInt()
-                val absolute = (IslandRightContract.defaultDx(index) + rounded)
-                    .coerceIn(
-                        IslandRightContract.STATE_OFFSET_MIN,
-                        IslandRightContract.STATE_OFFSET_MAX,
+                val width = when {
+                    rounded <= 0 -> 0
+                    index == 0 -> rounded.coerceIn(
+                        IslandRightContract.MIN_BIG_WIDTH,
+                        IslandRightContract.MAX_BIG_WIDTH,
                     )
-                if (absolute != repository.settings.state(index).dx) {
-                    repository.setStateDx(index, absolute)
+                    else -> rounded.coerceIn(
+                        IslandRightContract.widthMin(index),
+                        IslandRightContract.widthMax(index),
+                    )
+                }
+                widthDraft = width.toFloat()
+                if (index == 0) {
+                    if (width != repository.settings.bigWidth) {
+                        repository.setBigWidth(width)
+                    }
+                } else if (width != repository.settings.state(index).width) {
+                    repository.setStateWidth(index, width)
                 }
             },
-            title = "X 偏移",
-            valueText = "${signed(xDraft.roundToInt())} px",
-            valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-            enabled = settings.enabled && state.enabled,
-            onClick = onSelect,
-        )
-        SliderPreference(
-            value = yDraft,
-            onValueChange = { value ->
-                yDraft = value
-                val rounded = value.roundToInt()
-                val absolute = (IslandRightContract.defaultDy(index) + rounded)
-                    .coerceIn(
-                        IslandRightContract.STATE_OFFSET_MIN,
-                        IslandRightContract.STATE_OFFSET_MAX,
-                    )
-                if (absolute != repository.settings.state(index).dy) {
-                    repository.setStateDy(index, absolute)
-                }
+            title = if (index == 0) "大岛长度" else "岛屿长度",
+            valueText = if (widthDraft.roundToInt() > 0) {
+                "${widthDraft.roundToInt()} dp"
+            } else {
+                "自动"
             },
-            title = "Y 偏移",
-            valueText = "${signed(yDraft.roundToInt())} px",
-            valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-            enabled = settings.enabled && state.enabled,
+            valueRange = 0f..(if (index == 0) {
+                IslandRightContract.MAX_BIG_WIDTH.toFloat()
+            } else {
+                IslandRightContract.widthMax(index).toFloat()
+            }),
+            enabled = settings.enabled && (lengthOnly || state.enabled),
             onClick = onSelect,
         )
     }
