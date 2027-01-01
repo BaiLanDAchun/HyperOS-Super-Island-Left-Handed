@@ -1172,6 +1172,14 @@ object IslandHooks {
             val id = Reflect.id(context, name)
             if (id == 0) continue
             val textLayout = obj.findViewById<View>(id) ?: continue
+            if (textLayout is ViewGroup) {
+                if (textLayout.clipChildren) textLayout.clipChildren = false
+                if (textLayout.clipToPadding) textLayout.clipToPadding = false
+            }
+            // FadeLinearLayout's saveLayer is bounded by its current width and
+            // masks the child. When the sub island narrows this layout, the
+            // layer clips the leading digit even if clipChildren is false.
+            Reflect.call(textLayout, "setShowEdgeFade", false)
             if (dx == 0f && dy == 0f) {
                 if (digitTimeApplied.remove(textLayout) != null) {
                     if (textLayout.translationX != 0f) textLayout.translationX = 0f
