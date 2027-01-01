@@ -314,7 +314,7 @@ private fun BasicTab(
                         repository.setAnchorX(rounded)
                     }
                 },
-                title = "基准 X（前摄中心）",
+                title = "基准 X（岛屿左边）",
                 valueText = "${anchorXDraft.roundToInt()} px",
                 valueRange = IslandRightContract.MIN_ANCHOR_X.toFloat()..
                     IslandRightContract.MAX_ANCHOR_X.toFloat(),
@@ -329,7 +329,7 @@ private fun BasicTab(
                         repository.setAnchorY(rounded)
                     }
                 },
-                title = "基准 Y（前摄中心）",
+                title = "基准 Y（岛屿中心）",
                 valueText = "${anchorYDraft.roundToInt()} px",
                 valueRange = IslandRightContract.MIN_ANCHOR_Y.toFloat()..
                     IslandRightContract.MAX_ANCHOR_Y.toFloat(),

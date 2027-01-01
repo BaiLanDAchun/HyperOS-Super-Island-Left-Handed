@@ -17,8 +17,11 @@ object IslandRightContract {
     const val KEY_LOG = "log"
     const val KEY_BIG_WIDTH = "big_width"
 
-    /** Local-only: cutout center is initialized only on the first app launch. */
+    /** Local-only: the cutout-derived left anchor is initialized only on the first app launch. */
     const val KEY_CUTOUT_INITIALIZED = "cutout_initialized"
+
+    /** Local-only: 2 means anchor X is the island's left edge (not cutout center). */
+    const val KEY_ANCHOR_LEFT_VERSION = "anchor_left_version"
 
     /** Local-only preference; not part of the exported island parameter JSON. */
     const val KEY_HIDE_LAUNCHER = "hide_launcher"

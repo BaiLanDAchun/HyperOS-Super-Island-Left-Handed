@@ -284,9 +284,8 @@ object IslandHooks {
                 val view = Reflect.get(chain.thisObject, "view")
                 if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) && gatherScaleTargetApplied) {
                     // Collapse/expand to a single pixel at the configured
-                    // retract center (the camera center by default). The point
-                    // can be hidden inside the physical cutout, so the pill
-                    // appears to retract behind the hole.
+                    // retract center, which is the island's left edge for the
+                    // left-aligned layout.
                     numberResult(result, Cfg.retractCenterX() - 0.5f)
                 } else {
                     result
@@ -377,7 +376,7 @@ object IslandHooks {
             hookAfter(module, delegate, "getCutoutWidth", 0, "getCutoutWidth") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
                 if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) && gatherScaleTargetApplied) {
-                    // Right edge of a 1 px dot centred on the camera hole.
+                    // Right edge of a 1 px dot centred on the retract point.
                     numberResult(result, Cfg.retractCenterX() + 0.5f)
                 } else {
                     result
@@ -386,7 +385,7 @@ object IslandHooks {
             hookAfter(module, delegate, "getCutoutHeight", 0, "getCutoutHeight") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
                 if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) && gatherScaleTargetApplied) {
-                    // Bottom edge of a 1 px dot centred on the camera hole.
+                    // Bottom edge of a 1 px dot centred on the retract point.
                     numberResult(result, Cfg.retractCenterY() + 0.5f)
                 } else {
                     result
@@ -593,8 +592,8 @@ object IslandHooks {
             val customWidth = customBigWidthPx(context, contentView)
             if (!isMediaIsland(contentView)) {
                 val target = targetLeft(context, contentView)
-                // Let the system animate the width down to the cutout; only keep
-                // the left edge anchored at the camera position.
+                // Let the system animate the width; keep the left edge at the
+                // configured island-left anchor.
                 val translation = target - (screenWidth - width) / 2.0f
                 args[3] = translation
                 IslandLog.i(
@@ -653,7 +652,7 @@ object IslandHooks {
         if (Cfg.stateActive(Cfg.S_SMALL, context)) {
             if (smallView is View) smallView.translationY = Cfg.offsetY(Cfg.S_SMALL).toFloat()
             applySubIcon(smallView, context, false)
-            return numberResult(result, Cfg.smallX() - smallWidth / 2f)
+            return numberResult(result, Cfg.smallX())
         }
         return result
     }
@@ -676,7 +675,7 @@ object IslandHooks {
         }
         if (Cfg.stateActive(Cfg.S_SMALL, context)) {
             val screenWidth = Reflect.screenWidth(context)
-            return numberResult(result, Cfg.smallX() - screenWidth / 2)
+            return numberResult(result, Cfg.smallX() + smallWidth / 2f - screenWidth / 2f)
         }
         return result
     }
@@ -691,8 +690,7 @@ object IslandHooks {
             ) {
                 return result
             }
-            val smallWidth = Reflect.callInt(view, "getSmallIslandViewWidth")
-            return numberResult(result, Cfg.smallX() - smallWidth / 2f)
+            return numberResult(result, Cfg.smallX())
         } catch (error: Throwable) {
             IslandLog.e("os4SmallStart", error)
             return result
@@ -718,7 +716,7 @@ object IslandHooks {
             }
             if (Cfg.stateActive(Cfg.S_SMALL, context)) {
                 applySubIcon(Reflect.call(view, "getSmallIslandView"), context, false)
-                return numberResult(result, Cfg.smallX() - screenWidth / 2f)
+                return numberResult(result, Cfg.smallX() + smallWidth / 2f - screenWidth / 2f)
             }
             return result
         } catch (error: Throwable) {
@@ -910,17 +908,13 @@ object IslandHooks {
     }
 
     private fun targetLeft(context: Context?, view: Any?): Int {
-        var cutoutWidth = Reflect.getInt(view, "cutoutWidth", Reflect.dp(context, 20))
-        if (cutoutWidth <= 0) cutoutWidth = Reflect.dp(context, 20)
-        return Cfg.bigX() - cutoutWidth / 2
+        return Cfg.bigX()
     }
 
     private fun applyX(view: Any?, source: String) {
         val context = Reflect.contextOf(view)
         if (!Cfg.stateActive(Cfg.S_BIG, context)) return
-        var cutoutWidth = Reflect.getInt(view, "cutoutWidth", Reflect.dp(context, 20))
-        if (cutoutWidth <= 0) cutoutWidth = Reflect.dp(context, 20)
-        val bigX = Cfg.bigX() - cutoutWidth / 2
+        val bigX = Cfg.bigX()
         Reflect.setInt(view, "bigIslandX", bigX)
         Reflect.setInt(view, "bigIslandXHasSmallIsland", bigX)
         applyArtWave(view)
@@ -1616,9 +1610,7 @@ object IslandHooks {
         if (reappliedBig != null && reappliedBig.translationY != 0f) {
             reappliedBig.translationY = 0f
         }
-        var cutoutWidth = Reflect.getInt(obj, "cutoutWidth", Reflect.dp(context, 20))
-        if (cutoutWidth <= 0) cutoutWidth = Reflect.dp(context, 20)
-        val bigX = Cfg.bigX() - cutoutWidth / 2
+        val bigX = Cfg.bigX()
         Reflect.setInt(obj, "bigIslandX", bigX)
         Reflect.setInt(obj, "bigIslandXHasSmallIsland", bigX)
         val bigY = Cfg.bigY().toFloat()

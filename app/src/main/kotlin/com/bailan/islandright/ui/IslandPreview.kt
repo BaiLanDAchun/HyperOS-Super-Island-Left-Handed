@@ -159,12 +159,11 @@ private fun IslandPreviewCanvas(
             else -> bigWidth
         }
 
-        val cutoutWidthPx = 20f * density
         val smallState = settings.state(IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_SMALL))
         // Big-island position is driven exclusively by the main page's anchor.
         val horizontalState = if (scene == PreviewScene.SMALL) smallState else null
 
-        val rawLeftPx = settings.anchorX + (horizontalState?.dx ?: 0) - cutoutWidthPx / 2f
+        val rawLeftPx = settings.anchorX + (horizontalState?.dx ?: 0)
         val leftDpTarget = if (enabled) {
             (rawLeftPx * scale).dp
         } else {

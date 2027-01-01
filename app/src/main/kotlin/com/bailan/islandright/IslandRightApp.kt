@@ -3,6 +3,7 @@ package com.bailan.islandright
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
@@ -48,45 +49,61 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
     }
 
     /**
-     * The first launch initializes the anchor from the system camera cutout.
-     * After that the stored anchor belongs to the user and is never overwritten
-     * by the module.
+     * The first launch initializes the island-left anchor from the system
+     * camera cutout. After that the stored anchor belongs to the user and is
+     * never overwritten by the module. Older builds stored the cutout center;
+     * migrate that value once to the island-left coordinate.
      */
     private fun initializeCutoutOnce() {
-        if (prefs.getBoolean(IslandRightContract.KEY_CUTOUT_INITIALIZED, false)) return
+        val rect = readCutoutRect()
+        val anchorX = prefs.getInt(IslandRightContract.KEY_ANCHOR_X, IslandRightContract.DEFAULT_ANCHOR_X)
+        val anchorY = prefs.getInt(IslandRightContract.KEY_ANCHOR_Y, IslandRightContract.DEFAULT_ANCHOR_Y)
         val hasAnchor = prefs.contains(IslandRightContract.KEY_ANCHOR_X) ||
             prefs.contains(IslandRightContract.KEY_ANCHOR_Y)
-        if (hasAnchor) {
-            val x = prefs.getInt(IslandRightContract.KEY_ANCHOR_X, IslandRightContract.DEFAULT_ANCHOR_X)
-            val y = prefs.getInt(IslandRightContract.KEY_ANCHOR_Y, IslandRightContract.DEFAULT_ANCHOR_Y)
-            if (x != IslandRightContract.DEFAULT_ANCHOR_X || y != IslandRightContract.DEFAULT_ANCHOR_Y) {
-                prefs.edit()
-                    .putBoolean(IslandRightContract.KEY_CUTOUT_INITIALIZED, true)
-                    .apply()
-                return
+        val untouched = !hasAnchor ||
+            (anchorX == IslandRightContract.DEFAULT_ANCHOR_X && anchorY == IslandRightContract.DEFAULT_ANCHOR_Y)
+        val initialized = prefs.getBoolean(IslandRightContract.KEY_CUTOUT_INITIALIZED, false)
+        val leftVersion = prefs.getInt(IslandRightContract.KEY_ANCHOR_LEFT_VERSION, 1)
+        if (!initialized) {
+            val edit = prefs.edit()
+                .putBoolean(IslandRightContract.KEY_CUTOUT_INITIALIZED, true)
+                .putInt(IslandRightContract.KEY_ANCHOR_LEFT_VERSION, 2)
+            if (rect != null) {
+                if (untouched) {
+                    edit.putInt(IslandRightContract.KEY_ANCHOR_X, rect.left.coerceAtLeast(0))
+                    edit.putInt(IslandRightContract.KEY_ANCHOR_Y, rect.centerY())
+                } else {
+                    edit.putInt(
+                        IslandRightContract.KEY_ANCHOR_X,
+                        (anchorX - rect.width() / 2).coerceAtLeast(IslandRightContract.MIN_ANCHOR_X),
+                    )
+                }
             }
+            edit.apply()
+            return
         }
-        val center = readCutoutCenter()
-        val edit = prefs.edit()
-        if (center != null) {
-            edit.putInt(IslandRightContract.KEY_ANCHOR_X, center.first)
-            edit.putInt(IslandRightContract.KEY_ANCHOR_Y, center.second)
+        if (leftVersion < 2 && rect != null) {
+            prefs.edit()
+                .putInt(
+                    IslandRightContract.KEY_ANCHOR_X,
+                    (anchorX - rect.width() / 2).coerceAtLeast(IslandRightContract.MIN_ANCHOR_X),
+                )
+                .putInt(IslandRightContract.KEY_ANCHOR_LEFT_VERSION, 2)
+                .apply()
         }
-        edit.putBoolean(IslandRightContract.KEY_CUTOUT_INITIALIZED, true).apply()
     }
 
-    private fun readCutoutCenter(): Pair<Int, Int>? {
+    private fun readCutoutRect(): Rect? {
         if (Build.VERSION.SDK_INT < 28) return null
         return try {
             val displayManager = getSystemService(DisplayManager::class.java)
             val display = displayManager.getDisplay(Display.DEFAULT_DISPLAY) ?: return null
             val cutout: DisplayCutout = display.cutout ?: return null
-            val rect = if (Build.VERSION.SDK_INT >= 29) {
+            if (Build.VERSION.SDK_INT >= 29) {
                 cutout.boundingRectTop.takeIf { it.width() > 0 || it.height() > 0 }
             } else {
                 null
-            } ?: cutout.boundingRects.minByOrNull { it.top * 10000 + it.left } ?: return null
-            rect.centerX() to rect.centerY()
+            } ?: cutout.boundingRects.minByOrNull { it.top * 10000 + it.left }
         } catch (_: Throwable) {
             null
         }
