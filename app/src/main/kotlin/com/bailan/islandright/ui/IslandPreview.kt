@@ -144,7 +144,7 @@ private fun IslandPreviewCanvas(
         }
         val smallWidth = styleWidth(1, 96.dp)
         val subWidth = styleWidth(2, 72.dp)
-        val gap = 6.dp
+        val gap = 8.dp
         val previewWidth = maxWidth
         val expandedWidth = styleWidth(
             3,
@@ -187,7 +187,12 @@ private fun IslandPreviewCanvas(
         )
 
         val artShift = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_ART), scale)
-        val waveShift = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_WAVE), scale)
+        val waveIndex = IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_WAVE)
+        val waveShift = if (settings.effectiveEnabled(waveIndex)) {
+            ((settings.state(waveIndex).dx + 150) * scale).dp
+        } else {
+            0.dp
+        }
         val subIconShift = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_SUB_ICON), scale)
         val digitShift = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_DIGIT_ICON), scale)
         val appIconShift = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_APP_ICON), scale)
@@ -437,13 +442,13 @@ private fun relativeDy(settings: IslandRightSettings, index: Int): Int =
     settings.state(index).dy - IslandRightContract.defaultDy(index)
 
 private fun elementShift(settings: IslandRightSettings, index: Int, scale: Float): Dp {
-    val relative = if (settings.effectiveEnabled(index)) relativeDx(settings, index) else 0
-    return (relative * scale).dp
+    val absolute = if (settings.effectiveEnabled(index)) settings.state(index).dx else 0
+    return (absolute * scale).dp
 }
 
 private fun elementShiftY(settings: IslandRightSettings, index: Int, scale: Float): Dp {
-    val relative = if (settings.effectiveEnabled(index)) relativeDy(settings, index) else 0
-    return (relative * scale).dp
+    val absolute = if (settings.effectiveEnabled(index)) settings.state(index).dy else 0
+    return (absolute * scale).dp
 }
 
 private enum class CapsuleContent { MEDIA, DIGIT, APP }
