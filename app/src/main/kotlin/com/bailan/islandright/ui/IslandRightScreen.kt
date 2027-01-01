@@ -1,5 +1,6 @@
 package com.bailan.islandright.ui
 
+import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -194,6 +195,7 @@ fun IslandRightScreen() {
                         repository = repository,
                         onOpenCustom = { page = 1 },
                         onMenu = { menuOpen = true },
+                        onBack = { (context as? Activity)?.finish() },
                     )
                 } else {
                     CustomTab(
@@ -203,6 +205,7 @@ fun IslandRightScreen() {
                         selectedState = selectedState,
                         onSelectState = { selectedState = it },
                         onMenu = { menuOpen = true },
+                        onBack = { page = 0 },
                     )
                 }
             }
@@ -273,6 +276,7 @@ private fun BasicTab(
     repository: SettingsRepository,
     onOpenCustom: () -> Unit,
     onMenu: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
     val context = LocalContext.current
@@ -292,6 +296,7 @@ private fun BasicTab(
         SettingsHeader(
             title = "灵动岛左置",
             onMenu = onMenu,
+            onBack = onBack,
         )
         Spacer(Modifier.height(4.dp))
         SectionTitle("预览")
@@ -433,6 +438,7 @@ private fun CustomTab(
     selectedState: Int,
     onSelectState: (Int) -> Unit,
     onMenu: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val activeState = if (selectedState in IslandRightContract.EDITABLE_STATE_INDICES) {
         selectedState
@@ -455,6 +461,7 @@ private fun CustomTab(
             SettingsHeader(
                 title = "自定义调整",
                 onMenu = onMenu,
+                onBack = onBack,
             )
             Spacer(Modifier.height(4.dp))
             SectionTitle("实时预览")
@@ -744,27 +751,28 @@ private fun SectionTitle(text: String) {
 private fun SettingsHeader(
     title: String,
     onMenu: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 2.dp),
+            .padding(top = 2.dp, bottom = 2.dp),
     ) {
-        // Keep the original title height, but put the three-dot menu on the
-        // same line as the title.
-        Spacer(Modifier.height(34.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = title,
-                modifier = Modifier.weight(1f),
+                text = "‹",
+                modifier = Modifier
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 color = scheme.onSurface,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Light,
             )
+            Spacer(Modifier.weight(1f))
             Text(
                 text = "⋮",
                 modifier = Modifier
@@ -774,6 +782,13 @@ private fun SettingsHeader(
                 fontSize = 24.sp,
             )
         }
+        Text(
+            text = title,
+            modifier = Modifier.fillMaxWidth(),
+            color = scheme.onSurface,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 
