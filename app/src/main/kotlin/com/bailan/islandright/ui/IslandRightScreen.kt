@@ -672,7 +672,7 @@ private fun StateCard(
             )
             }
             if (index == appIconIndex) {
-                SectionTitle("内容显示")
+                SectionTitle("内容显示", panelBackground = true)
                 PreciseSliderPreference(
                     value = appContentXDraft,
                     onValueChange = { value ->
@@ -721,7 +721,7 @@ private fun StateCard(
                 )
             }
             if (index == digitIconIndex) {
-                SectionTitle("时间数字显示")
+                SectionTitle("时间数字显示", panelBackground = true)
                 PreciseSliderPreference(
                     value = timeXDraft,
                     onValueChange = { value ->
@@ -768,7 +768,7 @@ private fun StateCard(
                     enabled = settings.enabled && state.enabled,
                     onClick = onSelect,
                 )
-                SectionTitle("通话计时显示")
+                SectionTitle("通话计时显示", panelBackground = true)
                 PreciseSliderPreference(
                     value = callTimeXDraft,
                     onValueChange = { value ->
@@ -818,7 +818,7 @@ private fun StateCard(
 
             }
             if (index == smsIndex) {
-                SectionTitle("短信数字 / 提示文字")
+                SectionTitle("短信数字 / 提示文字", panelBackground = true)
                 PreciseSliderPreference(
                     value = smsContentXDraft,
                     onValueChange = { value ->
@@ -957,13 +957,21 @@ private fun StateCard(
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+private fun SectionTitle(text: String, panelBackground: Boolean = false) {
     val scheme = MiuixTheme.colorScheme
-    Row(
-        modifier = Modifier
+    val rowModifier = if (panelBackground) {
+        Modifier
             .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 3.dp)
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 12.dp, bottomEnd = 12.dp))
             .background(Color(0xFFF7F7F7))
-            .padding(horizontal = 20.dp, vertical = 3.dp),
+            .padding(horizontal = 20.dp, vertical = 3.dp)
+    }
+    Row(
+        modifier = rowModifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
