@@ -50,6 +50,13 @@ object IslandHooks {
         "com.milink.service",
     )
     private const val CALL_ISLAND_PACKAGE = "com.android.incallui"
+    private val SMS_ISLAND_PACKAGES = setOf(
+        "com.android.messaging",
+        "com.android.mms",
+        "com.miui.smsextra",
+        "com.miui.mms",
+        "com.xiaomi.messaging",
+    )
 
     private const val ANIM_WINDOW_MS = 600L
     private const val FAKE_EMPTY_WINDOW_MS = 1500L
@@ -86,6 +93,7 @@ object IslandHooks {
     private val subIconApplied = WeakHashMap<View, Boolean>()
     private var lastCastPackage = ""
     private var lastCallPackage = ""
+    private var lastSmsPackage = ""
     private val softenedHideAlphaDelegates: MutableSet<Any> =
         java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(WeakHashMap()))
     private val islandHideDepth = ThreadLocal<Int>()
@@ -971,7 +979,7 @@ object IslandHooks {
             if (chargeWidth > 0) IslandLog.i("charge style width=$chargeWidth dp")
             return chargeWidth
         }
-        if (isDigitTextIsland(view) || isXiaomiFunctionIsland(view)) {
+        if (isDigitTextIsland(view) || isFunctionalIsland(view)) {
             return Cfg.stateWidth(Cfg.S_DIGIT_ICON)
         }
         if (hasAlbumArt(view)) return Cfg.stateWidth(Cfg.S_ART)
@@ -1021,6 +1029,26 @@ object IslandHooks {
         }
         return matched
     }
+
+    private fun isSmsIsland(obj: Any?): Boolean {
+        val pkg = islandPackage(obj)
+        val packageMatched = pkg in SMS_ISLAND_PACKAGES ||
+            pkg?.startsWith("com.android.messaging.") == true ||
+            pkg?.startsWith("com.android.mms.") == true ||
+            pkg?.startsWith("com.miui.smsextra.") == true
+        val iconName = leftPicName(obj)?.lowercase()
+        val iconMatched = iconName == "sms" || iconName == "mms"
+        val matched = packageMatched || iconMatched
+        val marker = pkg ?: iconName ?: "unknown"
+        if (matched && marker != lastSmsPackage) {
+            lastSmsPackage = marker
+            IslandLog.i("functional sms island pkg=$marker")
+        }
+        return matched
+    }
+
+    private fun isFunctionalIsland(obj: Any?): Boolean =
+        isXiaomiFunctionIsland(obj) || isSmsIsland(obj)
 
     private fun isCallIsland(obj: Any?): Boolean {
         val pkg = islandPackage(obj)
@@ -1238,10 +1266,12 @@ object IslandHooks {
         // Move the faded text layout rather than the TextViews themselves.
         // The layout carries the edge fade; translating only its child can
         // leave the fade/shade behind and produce a black patch.
+        var movedTimeLayout = false
         for (name in arrayOf("fixed_width_fade_layout", "island_container_module_same_width_digit")) {
             val id = Reflect.id(context, name)
             if (id == 0) continue
             val textLayout = obj.findViewById<View>(id) ?: continue
+            movedTimeLayout = true
             if (textLayout is ViewGroup) {
                 if (textLayout.clipChildren) textLayout.clipChildren = false
                 if (textLayout.clipToPadding) textLayout.clipToPadding = false
@@ -1274,6 +1304,34 @@ object IslandHooks {
                 if (textLayout.translationX != dx) textLayout.translationX = dx
                 if (textLayout.translationY != dy) textLayout.translationY = dy
                 digitTimeApplied[textLayout] = true
+            }
+        }
+        if (!movedTimeLayout && isSmsIsland(obj)) {
+            for (name in arrayOf("island_container_module_text", "island_container_module_right_text")) {
+                val id = Reflect.id(context, name)
+                if (id == 0) continue
+                val content = obj.findViewById<View>(id) ?: continue
+                if (dx == 0f && dy == 0f) {
+                    if (digitTimeApplied.remove(content) != null) {
+                        if (content.translationX != 0f) content.translationX = 0f
+                        if (content.translationY != 0f) content.translationY = 0f
+                    }
+                } else {
+                    val capsule = Reflect.call(obj, "getBigIslandView") as? View
+                    var parent = content.parent
+                    var depth = 0
+                    while (parent is ViewGroup && depth < 8 &&
+                        (capsule == null || parent !== capsule)
+                    ) {
+                        if (parent.clipChildren) parent.clipChildren = false
+                        if (parent.clipToPadding) parent.clipToPadding = false
+                        parent = parent.parent
+                        depth++
+                    }
+                    if (content.translationX != dx) content.translationX = dx
+                    if (content.translationY != dy) content.translationY = dy
+                    digitTimeApplied[content] = true
+                }
             }
         }
     }
@@ -1319,6 +1377,10 @@ object IslandHooks {
     private fun isDigitTextIsland(obj: Any?): Boolean {
         if (obj !is View) return false
         if (digitIsland[obj] != null) return true
+        if (isSmsIsland(obj)) {
+            digitIsland[obj] = true
+            return true
+        }
         return try {
             val context = obj.context
             // Look the IDs up by name: their numeric values differ between the
@@ -1390,7 +1452,7 @@ object IslandHooks {
     private fun shiftAppIcon(obj: Any?, context: Context) {
         if (obj !is View) return
         try {
-            val castIsland = isXiaomiFunctionIsland(obj)
+            val castIsland = isFunctionalIsland(obj)
             val leftPicName = leftPicName(obj)
             if (!castIsland) {
                 if (leftPicName == null) return
@@ -1439,7 +1501,7 @@ object IslandHooks {
     private fun applyAppContentOffset(obj: Any?, context: Context) {
         if (obj !is View) return
         try {
-            val castIsland = isXiaomiFunctionIsland(obj)
+            val castIsland = isFunctionalIsland(obj)
             val picName = leftPicName(obj)
             val appIsland = !castIsland &&
                 !isDigitTextIsland(obj) &&
