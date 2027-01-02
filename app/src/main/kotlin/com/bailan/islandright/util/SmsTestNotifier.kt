@@ -22,7 +22,7 @@ object SmsTestNotifier {
     private const val KEY_AUTO = "auto_sms_test"
     private const val BASE_ID = 12000
     private const val FOCUS_PARAM =
-        """{"protocol":1,"scene":"verifyCode","title":"297898","desc1":"验证码","desc2":"短信","enableFloat":false,"param_v2":{"protocol":1,"updatable":false,"enableFloat":false,"filterWhenNoPermission":false,"reopen":"reopen","timeout":30,"business":"verificationCode","param_island":{"islandProperty":1,"islandTimeout":15,"highlightColor":"#1DCD3A","bigIslandArea":{"imageTextInfoLeft":{"type":1,"picInfo":{"type":3,"pic":"miui.focus.ic_version_code_notify"},"textInfo":{"showHighlightColor":true,"title":"验证码"}},"textInfo":{"title":"297898","showHighlightColor":false}},"smallIslandArea":{"type":1,"pic":"miui.focus.ic_version_code_notify"}},"iconTextInfo":{"title":"297898","content":"验证码","subContent":"验证码","animIconInfo":{"type":0,"src":"miui.focus.ic_version_code_notify"}}}}"""
+        """{"protocol":1,"scene":"verifyCode","title":"297898","desc1":"哔哩哔哩","desc2":"验证码","enableFloat":false,"param_v2":{"protocol":1,"updatable":false,"enableFloat":false,"filterWhenNoPermission":false,"reopen":"reopen","timeout":30,"business":"verificationCode","actions":[{"action":"miui.focus.action_1","type":0,"actionIcon":"miui.focus.ic_version_code_notify","actionIntentType":2}],"param_island":{"islandProperty":1,"islandTimeout":15,"highlightColor":"#1DCD3A","bigIslandArea":{"imageTextInfoLeft":{"type":1,"picInfo":{"type":3,"pic":"miui.focus.ic_version_code_notify"},"textInfo":{"title":"验证码","showHighlightColor":true}},"textInfo":{"title":"297898","showHighlightColor":false}},"smallIslandArea":{"type":1,"pic":"miui.focus.ic_version_code_notify"}},"iconTextInfo":{"title":"297898","content":"哔哩哔哩","subContent":"验证码","animIconInfo":{"type":0,"src":"miui.focus.ic_version_code_notify"}}}}"""
     private var currentId = BASE_ID
     private val handler = Handler(Looper.getMainLooper())
     private var pending: Runnable? = null
@@ -67,7 +67,7 @@ object SmsTestNotifier {
                 .setContentText("验证码")
                 .setCategory(Notification.CATEGORY_MESSAGE)
                 .setStyle(Notification.BigTextStyle().bigText("验证码"))
-                .setAutoCancel(false)
+                .setAutoCancel(true)
                 .setOnlyAlertOnce(false)
                 .setShowWhen(true)
                 .setWhen(System.currentTimeMillis())

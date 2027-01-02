@@ -196,6 +196,30 @@ object IslandHooks {
         val window = Reflect.cls(WINDOW, loader)
         val coord = Reflect.cls(COORD, loader)
 
+        // Verification-code focus notifications normally open an extra
+        // floating window above the status bar. The same focus content can be
+        // rendered by the dynamic island without that floating window, so
+        // disable only the focus float and keep the island.
+        val focusPreHandler = Reflect.cls(
+            "miui.systemui.notification.focus.FocusNotifPreHandler",
+            loader,
+        )
+        if (focusPreHandler != null) {
+            hookAfter(
+                module,
+                focusPreHandler,
+                "fillCustomViewNotifiParams",
+                5,
+                "disableFocusFloat",
+            ) { chain, result ->
+                val context = Reflect.get(chain.thisObject, "pluginContext") as? Context
+                if (Cfg.active(context)) {
+                    (chain.args.getOrNull(4) as? Bundle)?.putBoolean("miui.enableFloat", false)
+                }
+                result
+            }
+        }
+
 
 
         hookAfter(module, base, "setBigIslandX", 1, "setBigIslandX") { chain, result ->
