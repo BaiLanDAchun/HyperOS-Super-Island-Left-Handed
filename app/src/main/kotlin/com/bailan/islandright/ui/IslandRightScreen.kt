@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,6 +75,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
+
+private const val REPOSITORY_URL =
+    "https://github.com/BaiLanDAchun/HyperOS-Super-Island-Left-Handed"
 
 @Composable
 fun IslandRightScreen() {
@@ -285,6 +289,7 @@ private fun BasicTab(
 ) {
     val scheme = MiuixTheme.colorScheme
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val scroll = rememberScrollState()
     var anchorXDraft by remember(repository.revision) {
         mutableFloatStateOf(settings.anchorX.toFloat())
@@ -389,7 +394,6 @@ private fun BasicTab(
         }
 
         Spacer(Modifier.height(6.dp))
-        SectionTitle("桌面")
         Card(modifier = Modifier.fillMaxWidth()) {
             SwitchPreference(
                 checked = repository.hideLauncher,
@@ -421,6 +425,40 @@ private fun BasicTab(
                         color = scheme.onSurface,
                         style = MiuixTheme.textStyles.body1,
                         fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "›",
+                    color = scheme.onSurfaceVariantSummary,
+                    fontSize = 22.sp,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { uriHandler.openUri(REPOSITORY_URL) },
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "GitHub 仓库",
+                        color = scheme.onSurface,
+                        style = MiuixTheme.textStyles.body1,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = "BaiLanDAchun/HyperOS-Super-Island-Left-Handed",
+                        color = scheme.onSurfaceVariantSummary,
+                        fontSize = 12.sp,
                     )
                 }
                 Spacer(Modifier.width(10.dp))
