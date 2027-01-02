@@ -671,6 +671,247 @@ private fun StateCard(
                 onClick = onSelect,
             )
             }
+            if (index == appIconIndex) {
+                SectionTitle("内容显示")
+                PreciseSliderPreference(
+                    value = appContentXDraft,
+                    onValueChange = { value ->
+                        appContentXDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.appContentDx) {
+                            repository.setAppContentPosition(
+                                rounded,
+                                repository.settings.appContentDy,
+                            )
+                        }
+                    },
+                    title = "内容 X 偏移",
+                    valueText = "${signed(appContentXDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                PreciseSliderPreference(
+                    value = appContentYDraft,
+                    onValueChange = { value ->
+                        appContentYDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.appContentDy) {
+                            repository.setAppContentPosition(
+                                repository.settings.appContentDx,
+                                rounded,
+                            )
+                        }
+                    },
+                    title = "内容 Y 偏移",
+                    valueText = "${signed(appContentYDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+            }
+            if (index == digitIconIndex) {
+                SectionTitle("时间数字显示")
+                PreciseSliderPreference(
+                    value = timeXDraft,
+                    onValueChange = { value ->
+                        timeXDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.digitTimeDx) {
+                            repository.setDigitTimePosition(
+                                rounded,
+                                repository.settings.digitTimeDy,
+                            )
+                        }
+                    },
+                    title = "时间数字 X 偏移",
+                    valueText = "${signed(timeXDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                PreciseSliderPreference(
+                    value = timeYDraft,
+                    onValueChange = { value ->
+                        timeYDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.digitTimeDy) {
+                            repository.setDigitTimePosition(
+                                repository.settings.digitTimeDx,
+                                rounded,
+                            )
+                        }
+                    },
+                    title = "时间数字 Y 偏移",
+                    valueText = "${signed(timeYDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                SectionTitle("通话计时显示")
+                PreciseSliderPreference(
+                    value = callTimeXDraft,
+                    onValueChange = { value ->
+                        callTimeXDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.digitCallTimeDx) {
+                            repository.setDigitCallTimePosition(
+                                rounded,
+                                repository.settings.digitCallTimeDy,
+                            )
+                        }
+                    },
+                    title = "通话计时 X 偏移",
+                    valueText = "${signed(callTimeXDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                PreciseSliderPreference(
+                    value = callTimeYDraft,
+                    onValueChange = { value ->
+                        callTimeYDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.digitCallTimeDy) {
+                            repository.setDigitCallTimePosition(
+                                repository.settings.digitCallTimeDx,
+                                rounded,
+                            )
+                        }
+                    },
+                    title = "通话计时 Y 偏移",
+                    valueText = "${signed(callTimeYDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+
+            }
+            if (index == smsIndex) {
+                SectionTitle("短信数字 / 提示文字")
+                PreciseSliderPreference(
+                    value = smsContentXDraft,
+                    onValueChange = { value ->
+                        smsContentXDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.smsContentDx) {
+                            repository.setSmsContentPosition(
+                                rounded,
+                                repository.settings.smsContentDy,
+                            )
+                        }
+                    },
+                    title = "短信数字 X 偏移",
+                    valueText = "${signed(smsContentXDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                PreciseSliderPreference(
+                    value = smsContentYDraft,
+                    onValueChange = { value ->
+                        smsContentYDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.smsContentDy) {
+                            repository.setSmsContentPosition(
+                                repository.settings.smsContentDx,
+                                rounded,
+                            )
+                        }
+                    },
+                    title = "短信数字 Y 偏移",
+                    valueText = "${signed(smsContentYDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                PreciseSliderPreference(
+                    value = smsTextXDraft,
+                    onValueChange = { value ->
+                        smsTextXDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.smsTextDx) {
+                            repository.setSmsTextPosition(
+                                rounded,
+                                repository.settings.smsTextDy,
+                            )
+                        }
+                    },
+                    title = "短信文字 X 偏移",
+                    valueText = "${signed(smsTextXDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                PreciseSliderPreference(
+                    value = smsTextYDraft,
+                    onValueChange = { value ->
+                        smsTextYDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.smsTextDy) {
+                            repository.setSmsTextPosition(
+                                repository.settings.smsTextDx,
+                                rounded,
+                            )
+                        }
+                    },
+                    title = "短信文字 Y 偏移",
+                    valueText = "${signed(smsTextYDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+            }
         }
         PreciseSliderPreference(
             value = widthDraft,
@@ -713,255 +954,6 @@ private fun StateCard(
             onClick = onSelect,
         )
     }
-            if (index == appIconIndex) {
-                SectionTitle("内容显示")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    PreciseSliderPreference(
-                        value = appContentXDraft,
-                        onValueChange = { value ->
-                            appContentXDraft = value
-                            val rounded = value.roundToInt().coerceIn(
-                                IslandRightContract.STATE_OFFSET_MIN,
-                                IslandRightContract.STATE_OFFSET_MAX,
-                            )
-                            if (rounded != repository.settings.appContentDx) {
-                                repository.setAppContentPosition(
-                                    rounded,
-                                    repository.settings.appContentDy,
-                                )
-                            }
-                        },
-                        title = "内容 X 偏移",
-                        valueText = "${signed(appContentXDraft.roundToInt())} px",
-                        valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                            IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-                        unit = "px",
-                        enabled = settings.enabled && state.enabled,
-                        onClick = onSelect,
-                    )
-                    PreciseSliderPreference(
-                        value = appContentYDraft,
-                        onValueChange = { value ->
-                            appContentYDraft = value
-                            val rounded = value.roundToInt().coerceIn(
-                                IslandRightContract.STATE_OFFSET_MIN,
-                                IslandRightContract.STATE_OFFSET_MAX,
-                            )
-                            if (rounded != repository.settings.appContentDy) {
-                                repository.setAppContentPosition(
-                                    repository.settings.appContentDx,
-                                    rounded,
-                                )
-                            }
-                        },
-                        title = "内容 Y 偏移",
-                        valueText = "${signed(appContentYDraft.roundToInt())} px",
-                        valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                            IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-                        unit = "px",
-                        enabled = settings.enabled && state.enabled,
-                        onClick = onSelect,
-                    )
-                }
-            }
-            if (index == digitIconIndex) {
-                SectionTitle("时间数字显示")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    PreciseSliderPreference(
-                        value = timeXDraft,
-                        onValueChange = { value ->
-                            timeXDraft = value
-                            val rounded = value.roundToInt().coerceIn(
-                                IslandRightContract.STATE_OFFSET_MIN,
-                                IslandRightContract.STATE_OFFSET_MAX,
-                            )
-                            if (rounded != repository.settings.digitTimeDx) {
-                                repository.setDigitTimePosition(
-                                    rounded,
-                                    repository.settings.digitTimeDy,
-                                )
-                            }
-                        },
-                        title = "时间数字 X 偏移",
-                        valueText = "${signed(timeXDraft.roundToInt())} px",
-                        valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                            IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-                        unit = "px",
-                        enabled = settings.enabled && state.enabled,
-                        onClick = onSelect,
-                    )
-                    PreciseSliderPreference(
-                        value = timeYDraft,
-                        onValueChange = { value ->
-                            timeYDraft = value
-                            val rounded = value.roundToInt().coerceIn(
-                                IslandRightContract.STATE_OFFSET_MIN,
-                                IslandRightContract.STATE_OFFSET_MAX,
-                            )
-                            if (rounded != repository.settings.digitTimeDy) {
-                                repository.setDigitTimePosition(
-                                    repository.settings.digitTimeDx,
-                                    rounded,
-                                )
-                            }
-                        },
-                        title = "时间数字 Y 偏移",
-                        valueText = "${signed(timeYDraft.roundToInt())} px",
-                        valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                            IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-                        unit = "px",
-                        enabled = settings.enabled && state.enabled,
-                        onClick = onSelect,
-                    )
-                }
-                SectionTitle("通话计时显示")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    PreciseSliderPreference(
-                        value = callTimeXDraft,
-                        onValueChange = { value ->
-                            callTimeXDraft = value
-                            val rounded = value.roundToInt().coerceIn(
-                                IslandRightContract.STATE_OFFSET_MIN,
-                                IslandRightContract.STATE_OFFSET_MAX,
-                            )
-                            if (rounded != repository.settings.digitCallTimeDx) {
-                                repository.setDigitCallTimePosition(
-                                    rounded,
-                                    repository.settings.digitCallTimeDy,
-                                )
-                            }
-                        },
-                        title = "通话计时 X 偏移",
-                        valueText = "${signed(callTimeXDraft.roundToInt())} px",
-                        valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                            IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-                        unit = "px",
-                        enabled = settings.enabled && state.enabled,
-                        onClick = onSelect,
-                    )
-                    PreciseSliderPreference(
-                        value = callTimeYDraft,
-                        onValueChange = { value ->
-                            callTimeYDraft = value
-                            val rounded = value.roundToInt().coerceIn(
-                                IslandRightContract.STATE_OFFSET_MIN,
-                                IslandRightContract.STATE_OFFSET_MAX,
-                            )
-                            if (rounded != repository.settings.digitCallTimeDy) {
-                                repository.setDigitCallTimePosition(
-                                    repository.settings.digitCallTimeDx,
-                                    rounded,
-                                )
-                            }
-                        },
-                        title = "通话计时 Y 偏移",
-                        valueText = "${signed(callTimeYDraft.roundToInt())} px",
-                        valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                            IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-                        unit = "px",
-                        enabled = settings.enabled && state.enabled,
-                        onClick = onSelect,
-                    )
-
-                }
-            }
-            if (index == smsIndex) {
-                SectionTitle("短信数字 / 提示文字")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    PreciseSliderPreference(
-                        value = smsContentXDraft,
-                        onValueChange = { value ->
-                            smsContentXDraft = value
-                            val rounded = value.roundToInt().coerceIn(
-                                IslandRightContract.STATE_OFFSET_MIN,
-                                IslandRightContract.STATE_OFFSET_MAX,
-                            )
-                            if (rounded != repository.settings.smsContentDx) {
-                                repository.setSmsContentPosition(
-                                    rounded,
-                                    repository.settings.smsContentDy,
-                                )
-                            }
-                        },
-                        title = "短信数字 X 偏移",
-                        valueText = "${signed(smsContentXDraft.roundToInt())} px",
-                        valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                            IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-                        unit = "px",
-                        enabled = settings.enabled && state.enabled,
-                        onClick = onSelect,
-                    )
-                    PreciseSliderPreference(
-                        value = smsContentYDraft,
-                        onValueChange = { value ->
-                            smsContentYDraft = value
-                            val rounded = value.roundToInt().coerceIn(
-                                IslandRightContract.STATE_OFFSET_MIN,
-                                IslandRightContract.STATE_OFFSET_MAX,
-                            )
-                            if (rounded != repository.settings.smsContentDy) {
-                                repository.setSmsContentPosition(
-                                    repository.settings.smsContentDx,
-                                    rounded,
-                                )
-                            }
-                        },
-                        title = "短信数字 Y 偏移",
-                        valueText = "${signed(smsContentYDraft.roundToInt())} px",
-                        valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                            IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-                        unit = "px",
-                        enabled = settings.enabled && state.enabled,
-                        onClick = onSelect,
-                    )
-                    PreciseSliderPreference(
-                        value = smsTextXDraft,
-                        onValueChange = { value ->
-                            smsTextXDraft = value
-                            val rounded = value.roundToInt().coerceIn(
-                                IslandRightContract.STATE_OFFSET_MIN,
-                                IslandRightContract.STATE_OFFSET_MAX,
-                            )
-                            if (rounded != repository.settings.smsTextDx) {
-                                repository.setSmsTextPosition(
-                                    rounded,
-                                    repository.settings.smsTextDy,
-                                )
-                            }
-                        },
-                        title = "短信文字 X 偏移",
-                        valueText = "${signed(smsTextXDraft.roundToInt())} px",
-                        valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                            IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-                        unit = "px",
-                        enabled = settings.enabled && state.enabled,
-                        onClick = onSelect,
-                    )
-                    PreciseSliderPreference(
-                        value = smsTextYDraft,
-                        onValueChange = { value ->
-                            smsTextYDraft = value
-                            val rounded = value.roundToInt().coerceIn(
-                                IslandRightContract.STATE_OFFSET_MIN,
-                                IslandRightContract.STATE_OFFSET_MAX,
-                            )
-                            if (rounded != repository.settings.smsTextDy) {
-                                repository.setSmsTextPosition(
-                                    repository.settings.smsTextDx,
-                                    rounded,
-                                )
-                            }
-                        },
-                        title = "短信文字 Y 偏移",
-                        valueText = "${signed(smsTextYDraft.roundToInt())} px",
-                        valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
-                            IslandRightContract.STATE_OFFSET_MAX.toFloat(),
-                        unit = "px",
-                        enabled = settings.enabled && state.enabled,
-                        onClick = onSelect,
-                    )
-                }
-            }
 }
 
 @Composable
