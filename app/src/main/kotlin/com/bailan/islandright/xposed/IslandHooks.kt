@@ -49,6 +49,7 @@ object IslandHooks {
         "com.xiaomi.milink",
         "com.milink.service",
     )
+    private const val CALL_ISLAND_PACKAGE = "com.android.incallui"
 
     private const val ANIM_WINDOW_MS = 600L
     private const val FAKE_EMPTY_WINDOW_MS = 1500L
@@ -84,6 +85,7 @@ object IslandHooks {
     private val digitTimeApplied = WeakHashMap<View, Boolean>()
     private val subIconApplied = WeakHashMap<View, Boolean>()
     private var lastCastPackage = ""
+    private var lastCallPackage = ""
     private val softenedHideAlphaDelegates: MutableSet<Any> =
         java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(WeakHashMap()))
     private val islandHideDepth = ThreadLocal<Int>()
@@ -1020,6 +1022,19 @@ object IslandHooks {
         return matched
     }
 
+    private fun isCallIsland(obj: Any?): Boolean {
+        val pkg = islandPackage(obj)
+        val packageMatched = pkg == CALL_ISLAND_PACKAGE || pkg?.startsWith("$CALL_ISLAND_PACKAGE.") == true
+        val iconMatched = leftPicName(obj)?.contains("call", ignoreCase = true) == true
+        val matched = packageMatched || iconMatched
+        val marker = pkg ?: leftPicName(obj) ?: "unknown"
+        if (matched && marker != lastCallPackage) {
+            lastCallPackage = marker
+            IslandLog.i("call island pkg=$marker")
+        }
+        return matched
+    }
+
     private fun hasAppIcon(obj: Any?, context: Context?): Boolean {
         if (obj !is View || context == null) return false
         for (name in arrayOf("island_app_icon", "island_icon", "island_fix_icon")) {
@@ -1207,8 +1222,17 @@ object IslandHooks {
         }
         val active = Cfg.stateActive(Cfg.S_DIGIT_ICON, context) &&
             !isChargingIsland(obj, context)
-        val dx = if (active) Cfg.digitTimeDx().toFloat() else 0f
-        val dy = if (active) Cfg.digitTimeDy().toFloat() else 0f
+        val callIsland = isCallIsland(obj)
+        val dx = if (active) {
+            (if (callIsland) Cfg.digitCallTimeDx() else Cfg.digitTimeDx()).toFloat()
+        } else {
+            0f
+        }
+        val dy = if (active) {
+            (if (callIsland) Cfg.digitCallTimeDy() else Cfg.digitTimeDy()).toFloat()
+        } else {
+            0f
+        }
         // Move the faded text layout rather than the TextViews themselves.
         // The layout carries the edge fade; translating only its child can
         // leave the fade/shade behind and produce a black patch.

@@ -586,6 +586,12 @@ private fun StateCard(
     var timeYDraft by remember(index, repository.revision) {
         mutableFloatStateOf(settings.digitTimeDy.toFloat())
     }
+    var callTimeXDraft by remember(index, repository.revision) {
+        mutableFloatStateOf(settings.digitCallTimeDx.toFloat())
+    }
+    var callTimeYDraft by remember(index, repository.revision) {
+        mutableFloatStateOf(settings.digitCallTimeDy.toFloat())
+    }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         if (!lengthOnly) {
@@ -687,6 +693,56 @@ private fun StateCard(
                     },
                     title = "时间数字 Y 偏移",
                     valueText = "${signed(timeYDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                SmallTitle(
+                    text = "通话计时显示",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                )
+                PreciseSliderPreference(
+                    value = callTimeXDraft,
+                    onValueChange = { value ->
+                        callTimeXDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.digitCallTimeDx) {
+                            repository.setDigitCallTimePosition(
+                                rounded,
+                                repository.settings.digitCallTimeDy,
+                            )
+                        }
+                    },
+                    title = "通话计时 X 偏移",
+                    valueText = "${signed(callTimeXDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                PreciseSliderPreference(
+                    value = callTimeYDraft,
+                    onValueChange = { value ->
+                        callTimeYDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.digitCallTimeDy) {
+                            repository.setDigitCallTimePosition(
+                                repository.settings.digitCallTimeDx,
+                                rounded,
+                            )
+                        }
+                    },
+                    title = "通话计时 Y 偏移",
+                    valueText = "${signed(callTimeYDraft.roundToInt())} px",
                     valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
                         IslandRightContract.STATE_OFFSET_MAX.toFloat(),
                     unit = "px",

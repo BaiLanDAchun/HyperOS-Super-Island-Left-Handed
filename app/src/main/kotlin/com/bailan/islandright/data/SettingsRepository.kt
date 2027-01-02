@@ -37,6 +37,9 @@ class SettingsRepository(context: Context) {
     fun setDigitTimePosition(dx: Int, dy: Int) =
         update(settings.copy(digitTimeDx = dx, digitTimeDy = dy))
 
+    fun setDigitCallTimePosition(dx: Int, dy: Int) =
+        update(settings.copy(digitCallTimeDx = dx, digitCallTimeDy = dy))
+
     fun setHideLauncher(hidden: Boolean): Boolean {
         if (!LauncherIcon.setHidden(appContext, hidden)) return false
         prefs.edit()
@@ -88,6 +91,8 @@ class SettingsRepository(context: Context) {
             .putInt(IslandRightContract.KEY_BIG_WIDTH, normalized.bigWidth)
             .putInt(IslandRightContract.KEY_DIGIT_TIME_DX, normalized.digitTimeDx)
             .putInt(IslandRightContract.KEY_DIGIT_TIME_DY, normalized.digitTimeDy)
+            .putInt(IslandRightContract.KEY_DIGIT_CALL_TIME_DX, normalized.digitCallTimeDx)
+            .putInt(IslandRightContract.KEY_DIGIT_CALL_TIME_DY, normalized.digitCallTimeDy)
             .putBoolean(IslandRightContract.KEY_LOG, false)
             .apply {
                 IslandRightContract.STATE_KEYS.forEachIndexed { index, key ->
@@ -129,6 +134,10 @@ class SettingsRepository(context: Context) {
                 ?: IslandRightContract.DEFAULT_BIG_WIDTH,
             digitTimeDx = (values[IslandRightContract.KEY_DIGIT_TIME_DX] as? Number)?.toInt() ?: 0,
             digitTimeDy = (values[IslandRightContract.KEY_DIGIT_TIME_DY] as? Number)?.toInt() ?: 0,
+            digitCallTimeDx = (values[IslandRightContract.KEY_DIGIT_CALL_TIME_DX] as? Number)
+                ?.toInt() ?: 0,
+            digitCallTimeDy = (values[IslandRightContract.KEY_DIGIT_CALL_TIME_DY] as? Number)
+                ?.toInt() ?: 0,
             states = states,
         ).normalized()
     }

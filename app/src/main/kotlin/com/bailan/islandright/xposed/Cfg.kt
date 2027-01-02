@@ -16,6 +16,8 @@ private class LeftIslandSnapshot(
     val bigWidth: Int,
     val digitTimeDx: Int,
     val digitTimeDy: Int,
+    val digitCallTimeDx: Int,
+    val digitCallTimeDy: Int,
     val stateOn: BooleanArray,
     val dx: IntArray,
     val dy: IntArray,
@@ -84,6 +86,8 @@ object Cfg {
             bigWidth = normalized.bigWidth,
             digitTimeDx = normalized.digitTimeDx,
             digitTimeDy = normalized.digitTimeDy,
+            digitCallTimeDx = normalized.digitCallTimeDx,
+            digitCallTimeDy = normalized.digitCallTimeDy,
             stateOn = enabled,
             dx = dx,
             dy = dy,
@@ -144,6 +148,11 @@ object Cfg {
     fun digitTimeDx(): Int = snapshot.digitTimeDx
 
     fun digitTimeDy(): Int = snapshot.digitTimeDy
+
+    /** Separate position offsets for the incoming/active call timer island. */
+    fun digitCallTimeDx(): Int = snapshot.digitCallTimeDx
+
+    fun digitCallTimeDy(): Int = snapshot.digitCallTimeDy
 
     fun expDx(): Int = offsetX(S_EXP)
 
