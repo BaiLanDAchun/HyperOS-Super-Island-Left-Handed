@@ -1475,29 +1475,33 @@ object IslandHooks {
      */
     private fun applySmsContent(obj: View, context: Context, active: Boolean) {
         val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
-        fun find(name: String): View? {
+        // Verification-code focus templates use two independent modules with
+        // duplicated ids: image+prompt lives in areaLeft, the numeric code in
+        // areaRight. A global findViewById() would always hit the left prompt.
+        val areaLeft = Reflect.call(obj, "getBigIslandAreaLeft") as? View
+        val areaRight = Reflect.call(obj, "getBigIslandAreaRight") as? View
+        fun findIn(root: View?, name: String): View? {
             val id = Reflect.id(context, name)
-            return if (id == 0) null else obj.findViewById(id)
+            return if (id == 0 || root == null) null else root.findViewById(id)
         }
-        // The verification-code island is two independent modules:
-        // - image + prompt ("验证码") in fixed_width_fade_layout
-        // - the numeric code in the right text module (island_title)
-        // Do not center either module independently; preserve the native
-        // left/right layout and only apply the two offsets.
+        fun find(name: String): View? = findIn(obj, name)
         val numberViews = listOfNotNull(
-            find("island_title"),
-            find("island_container_module_same_width_digit"),
+            findIn(areaRight, "island_title") ?: find("island_title"),
+            findIn(areaRight, "island_container_module_same_width_digit"),
         ).distinct()
-        val fadeLayout = find("fixed_width_fade_layout")
-        val textViews = listOfNotNull(
-            find("fixed_width_text"),
-            find("unit_text"),
+        val promptViews = listOfNotNull(
+            findIn(areaLeft, "island_title"),
+            findIn(areaLeft, "island_content"),
+            findIn(areaLeft, "island_front_title"),
+            findIn(areaLeft, "fixed_width_text"),
+            findIn(areaLeft, "unit_text"),
         ).distinct().toMutableList()
-        if (textViews.isEmpty()) {
-            find("island_content")?.let { textViews += it }
-            find("island_front_title")?.let { textViews += it }
-            fadeLayout?.let { textViews += it }
+        if (promptViews.isEmpty()) {
+            findIn(areaLeft, "fixed_width_fade_layout")?.let { promptViews += it }
         }
+        val textViews = promptViews.toMutableList()
+        val fadeLayout = findIn(areaLeft, "fixed_width_fade_layout")
+            ?: find("fixed_width_fade_layout")
         // The prompt text sits in a fade layout whose layer is sized to the
         // original text. Make that layer large enough so moving the text does
         // not clip it; moving the child (not the parent) also keeps the island
