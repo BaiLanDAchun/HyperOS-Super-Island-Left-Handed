@@ -1213,7 +1213,7 @@ object IslandHooks {
         if (areaLeft != null) {
             // Media cover is an icon: keep it in the right-side 8dp lane,
             // with equal top/bottom margins through vertical centering.
-            alignViewRight(areaLeft, capsule, marginPx, artRel)
+            alignViewRight(areaLeft, capsule, marginPx, artRel.coerceAtMost(0f))
             centerViewVertically(areaLeft, capsule, artDy)
             artDx = areaLeft.translationX
             if (artDx != lastArtOffX || artDy != lastArtOffY) {

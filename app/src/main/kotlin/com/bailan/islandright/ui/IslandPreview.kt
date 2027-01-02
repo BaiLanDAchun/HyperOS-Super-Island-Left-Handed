@@ -192,7 +192,9 @@ private fun IslandPreviewCanvas(
 
         val artIndex = IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_ART)
         val artShift = if (settings.effectiveEnabled(artIndex)) {
-            ((settings.state(artIndex).dx - IslandRightContract.defaultDx(artIndex)) * scale).dp
+            ((settings.state(artIndex).dx - IslandRightContract.defaultDx(artIndex)) * scale)
+                .dp
+                .coerceAtMost(0.dp)
         } else {
             0.dp
         }
