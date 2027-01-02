@@ -540,7 +540,7 @@ private fun BigCapsule(
                     modifier = Modifier
                         .align(if (alignIconRight) Alignment.CenterEnd else Alignment.CenterStart)
                         .padding(
-                            end = if (alignIconRight) 16.dp else 0.dp,
+                            end = if (alignIconRight) 8.dp else 0.dp,
                             start = if (alignIconRight) 0.dp else 12.dp,
                         )
                         .width(24.dp)
@@ -573,7 +573,7 @@ private fun BigCapsule(
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(end = 16.dp)
+                        .padding(end = 8.dp)
                         .size(20.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(

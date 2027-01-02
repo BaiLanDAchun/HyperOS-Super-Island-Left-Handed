@@ -1538,9 +1538,9 @@ object IslandHooks {
             }
             if (icon == null) return
             val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
-            val marginPx = Reflect.dp(context, 16).toFloat()
+            val marginPx = Reflect.dp(context, 8).toFloat()
             alignViewRight(icon, capsule, marginPx)
-            IslandLog.i("icon fixed right=16dp id=${icon.id} pic=${leftPicName(obj)}")
+            IslandLog.i("icon fixed right=8dp id=${icon.id} pic=${leftPicName(obj)}")
         } catch (error: Throwable) {
             IslandLog.e("shiftAppIcon", error)
         }
