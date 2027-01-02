@@ -1515,22 +1515,37 @@ object IslandHooks {
         val textViews = promptViews.toMutableList()
         val fadeLayout = findIn(areaLeft, "fixed_width_fade_layout")
             ?: find("fixed_width_fade_layout")
+        val numberFade = findIn(areaRight, "island_text_fade_Layout")
+            ?: find("island_text_fade_Layout")
         // The prompt text sits in a fade layout whose layer is sized to the
-        // original text. Make that layer large enough so moving the text does
-        // not clip it; moving the child (not the parent) also keeps the island
-        // width/anchor untouched.
-        if (fadeLayout != null) {
-            if (fadeLayout is ViewGroup) {
-                if (fadeLayout.clipChildren) fadeLayout.clipChildren = false
-                if (fadeLayout.clipToPadding) fadeLayout.clipToPadding = false
+        // original text. The number sits in its own fade layout. Make both
+        // layers large enough so offsets do not clip the first digits/glyphs;
+        // moving the child (not the parent) also keeps the island width/anchor
+        // untouched.
+        for (layout in listOfNotNull(fadeLayout, numberFade)) {
+            if (layout is ViewGroup) {
+                if (layout.clipChildren) layout.clipChildren = false
+                if (layout.clipToPadding) layout.clipToPadding = false
             }
-            Reflect.call(fadeLayout, "setShowEdgeFade", false)
+            try {
+                Reflect.call(layout, "setShowEdgeFade", false)
+            } catch (_: Throwable) {
+                // Not every text holder uses FadeLinearLayout.
+            }
         }
         val numberDx = if (active) Cfg.smsContentDx().toFloat() else 0f
         val numberDy = if (active) Cfg.smsContentDy().toFloat() else 0f
         val textDx = if (active) Cfg.smsTextDx().toFloat() else 0f
         val textDy = if (active) Cfg.smsTextDy().toFloat() else 0f
         for (view in numberViews) {
+            var parent = view.parent
+            var depth = 0
+            while (parent is ViewGroup && depth < 8 && parent !== capsule) {
+                if (parent.clipChildren) parent.clipChildren = false
+                if (parent.clipToPadding) parent.clipToPadding = false
+                parent = parent.parent
+                depth++
+            }
             if (view.translationX != numberDx) view.translationX = numberDx
             if (view.translationY != numberDy) view.translationY = numberDy
             digitTimeApplied[view] = true
