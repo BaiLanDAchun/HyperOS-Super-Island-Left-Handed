@@ -79,6 +79,9 @@ object IslandHooks {
     private var animatingUntil = 0L
 
     @Volatile
+    private var appLandingUntil = 0L
+
+    @Volatile
     private var fakeEmptyUntil = 0L
 
     @Volatile
@@ -304,7 +307,9 @@ object IslandHooks {
             }
             hookAfter(module, delegate, "getCutoutLeft", 0, "getCutoutLeft") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
-                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) && gatherScaleTargetApplied) {
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) &&
+                    (gatherScaleTargetApplied || isAppLanding())
+                ) {
                     // Collapse/expand to a single pixel at the configured
                     // retract center, which is the island's left edge for the
                     // left-aligned layout.
@@ -347,6 +352,30 @@ object IslandHooks {
                 }
                 result
             }
+            hookBefore(module, delegate, "appExpandedToBigIslandAnimation", 1, "appLandingBefore") { chain ->
+                markAppLanding()
+                chain.proceed()
+            }
+            hookBefore(module, delegate, "appExpandedToBigIslandAnimation", 2, "appLandingBefore") { chain ->
+                markAppLanding()
+                chain.proceed()
+            }
+            hookBefore(module, delegate, "appExpandedToSmallIslandAnimation", 1, "appLandingBefore") { chain ->
+                markAppLanding()
+                chain.proceed()
+            }
+            hookBefore(module, delegate, "appExpandedToSmallIslandAnimation", 2, "appLandingBefore") { chain ->
+                markAppLanding()
+                chain.proceed()
+            }
+            hookBefore(module, delegate, "appExpandedToHiddenAnimation", 1, "appLandingBefore") { chain ->
+                markAppLanding()
+                chain.proceed()
+            }
+            hookBefore(module, delegate, "appExpandedToTempHiddenAnimation", 1, "appLandingBefore") { chain ->
+                markAppLanding()
+                chain.proceed()
+            }
             hookAfter(module, delegate, "appExpandedToBigIslandAnimation", 2, "appExpandedToBigIslandAnimation") { chain, result ->
                 onIslandExitTransition(chain.thisObject, "appExpanded->big")
                 result
@@ -387,7 +416,9 @@ object IslandHooks {
             }
             hookAfter(module, delegate, "getCutoutTop", 0, "getCutoutTop") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
-                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) && gatherScaleTargetApplied) {
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) &&
+                    (gatherScaleTargetApplied || isAppLanding())
+                ) {
                     // Keep the final point at the configured retract center
                     // rather than following the big-island Y offset.
                     numberResult(result, Cfg.retractCenterY() - 0.5f)
@@ -397,7 +428,9 @@ object IslandHooks {
             }
             hookAfter(module, delegate, "getCutoutWidth", 0, "getCutoutWidth") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
-                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) && gatherScaleTargetApplied) {
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) &&
+                    (gatherScaleTargetApplied || isAppLanding())
+                ) {
                     // Right edge of a 1 px dot centred on the retract point.
                     numberResult(result, Cfg.retractCenterX() + 0.5f)
                 } else {
@@ -406,7 +439,9 @@ object IslandHooks {
             }
             hookAfter(module, delegate, "getCutoutHeight", 0, "getCutoutHeight") { chain, result ->
                 val view = Reflect.get(chain.thisObject, "view")
-                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) && gatherScaleTargetApplied) {
+                if (view != null && Cfg.stateActive(Cfg.S_BIG, Reflect.contextOf(view)) &&
+                    (gatherScaleTargetApplied || isAppLanding())
+                ) {
                     // Bottom edge of a 1 px dot centred on the retract point.
                     numberResult(result, Cfg.retractCenterY() + 0.5f)
                 } else {
@@ -593,6 +628,15 @@ object IslandHooks {
             hookAfter(module, calculator, "getCutoutStart", 0, "os4 getCutoutStart") { chain, result ->
                 os4CutoutStart(chain.thisObject, result)
             }
+            hookAfter(module, calculator, "getCutoutEnd", 0, "os4 getCutoutEnd") { chain, result ->
+                os4CutoutEnd(chain.thisObject, result)
+            }
+            hookAfter(module, calculator, "getCutoutTop", 0, "os4 getCutoutTop") { chain, result ->
+                os4CutoutTop(chain.thisObject, result)
+            }
+            hookAfter(module, calculator, "getCutoutBottom", 0, "os4 getCutoutBottom") { chain, result ->
+                os4CutoutBottom(chain.thisObject, result)
+            }
         } else {
             IslandLog.i("OS4 IslandCoordinateCalculator not found (OS3)")
         }
@@ -752,10 +796,59 @@ object IslandHooks {
             val view = Reflect.get(calculator, "view")
             val context = Reflect.contextOf(view)
             if (context != null && Cfg.stateActive(Cfg.S_BIG, context)) {
-                return numberResult(result, targetLeft(context, view).toFloat())
+                val point = Cfg.retractCenterX() - 0.5f
+                return numberResult(
+                    result,
+                    if (isAppLanding() || gatherScaleTargetApplied) point else targetLeft(context, view).toFloat(),
+                )
             }
         } catch (error: Throwable) {
             IslandLog.e("os4CutoutStart", error)
+        }
+        return result
+    }
+
+    private fun os4CutoutEnd(calculator: Any?, result: Any?): Any? {
+        try {
+            val view = Reflect.get(calculator, "view")
+            val context = Reflect.contextOf(view)
+            if (context != null && Cfg.stateActive(Cfg.S_BIG, context) &&
+                (isAppLanding() || gatherScaleTargetApplied)
+            ) {
+                return numberResult(result, Cfg.retractCenterX() + 0.5f)
+            }
+        } catch (error: Throwable) {
+            IslandLog.e("os4CutoutEnd", error)
+        }
+        return result
+    }
+
+    private fun os4CutoutTop(calculator: Any?, result: Any?): Any? {
+        try {
+            val view = Reflect.get(calculator, "view")
+            val context = Reflect.contextOf(view)
+            if (context != null && Cfg.stateActive(Cfg.S_BIG, context) &&
+                (isAppLanding() || gatherScaleTargetApplied)
+            ) {
+                return numberResult(result, Cfg.retractCenterY() - 0.5f)
+            }
+        } catch (error: Throwable) {
+            IslandLog.e("os4CutoutTop", error)
+        }
+        return result
+    }
+
+    private fun os4CutoutBottom(calculator: Any?, result: Any?): Any? {
+        try {
+            val view = Reflect.get(calculator, "view")
+            val context = Reflect.contextOf(view)
+            if (context != null && Cfg.stateActive(Cfg.S_BIG, context) &&
+                (isAppLanding() || gatherScaleTargetApplied)
+            ) {
+                return numberResult(result, Cfg.retractCenterY() + 0.5f)
+            }
+        } catch (error: Throwable) {
+            IslandLog.e("os4CutoutBottom", error)
         }
         return result
     }
@@ -1207,7 +1300,7 @@ object IslandHooks {
         } else {
             0f
         }
-        val marginPx = Reflect.dp(context, 8).toFloat()
+        val marginPx = Reflect.dp(context, 6).toFloat()
         var artDx = 0f
         var waveDx = 0f
         if (areaLeft != null) {
@@ -1558,9 +1651,9 @@ object IslandHooks {
             }
             if (icon == null) return
             val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
-            val marginPx = Reflect.dp(context, 8).toFloat()
+            val marginPx = Reflect.dp(context, 6).toFloat()
             alignViewRight(icon, capsule, marginPx)
-            IslandLog.i("icon fixed right=8dp id=${icon.id} pic=${leftPicName(obj)}")
+            IslandLog.i("icon fixed right=6dp id=${icon.id} pic=${leftPicName(obj)}")
         } catch (error: Throwable) {
             IslandLog.e("shiftAppIcon", error)
         }
@@ -1647,6 +1740,12 @@ object IslandHooks {
     }
 
     private fun isIslandAnimating(): Boolean = System.currentTimeMillis() < animatingUntil
+
+    private fun markAppLanding() {
+        appLandingUntil = System.currentTimeMillis() + 900L
+    }
+
+    private fun isAppLanding(): Boolean = System.currentTimeMillis() < appLandingUntil
 
     private fun beginFakeEmptyCapsule() {
         fakeEmptyUntil = System.currentTimeMillis() + FAKE_EMPTY_WINDOW_MS
