@@ -611,6 +611,9 @@ private fun StateCard(
         mutableFloatStateOf(settings.smsTextDy.toFloat())
     }
 
+    if (lengthOnly) {
+        SectionTitle(IslandRightContract.STATE_NAMES[index])
+    }
     Card(modifier = Modifier.fillMaxWidth()) {
         if (!lengthOnly) {
             SwitchPreference(
@@ -909,8 +912,6 @@ private fun StateCard(
                     onClick = onSelect,
                 )
             }
-        } else {
-            SectionTitle(IslandRightContract.STATE_NAMES[index])
         }
         PreciseSliderPreference(
             value = widthDraft,
