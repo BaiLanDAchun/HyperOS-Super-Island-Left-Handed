@@ -961,8 +961,7 @@ private fun SectionTitle(text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp)
-            .background(scheme.surfaceVariant.copy(alpha = 0.55f))
+            .background(scheme.surfaceVariant)
             .padding(horizontal = 20.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
