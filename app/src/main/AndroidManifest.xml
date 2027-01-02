@@ -34,14 +34,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-
-        <receiver
-            android:name=".util.SmsTestTriggerReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.bailan.islandright.action.TRIGGER_SMS_TEST" />
-            </intent-filter>
-        </receiver>
     </application>
 
 </manifest>
