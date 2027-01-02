@@ -219,6 +219,34 @@ object IslandHooks {
                 result
             }
         }
+        val focusTemplateV3 = Reflect.cls(
+            "miui.systemui.notification.focus.templateV3.TemplateFactoryV3",
+            loader,
+        )
+        if (focusTemplateV3 != null) {
+            hookAfter(module, focusTemplateV3, "createTemplate", 7, "disableFocusFloatV3") { chain, result ->
+                val context = chain.args.getOrNull(0) as? Context
+                if (Cfg.active(context)) {
+                    val sbn = chain.args.getOrNull(3) as? StatusBarNotification
+                    sbn?.notification?.extras?.putBoolean("miui.enableFloat", false)
+                }
+                result
+            }
+        }
+        val focusTemplate = Reflect.cls(
+            "miui.systemui.notification.focus.template.FocusTemplate",
+            loader,
+        )
+        if (focusTemplate != null) {
+            hookAfter(module, focusTemplate, "wrapNotification", 3, "disableFocusFloatV1") { chain, result ->
+                val context = chain.args.getOrNull(0) as? Context
+                if (Cfg.active(context)) {
+                    val sbn = chain.args.getOrNull(1) as? StatusBarNotification
+                    sbn?.notification?.extras?.putBoolean("miui.enableFloat", false)
+                }
+                result
+            }
+        }
 
 
 
