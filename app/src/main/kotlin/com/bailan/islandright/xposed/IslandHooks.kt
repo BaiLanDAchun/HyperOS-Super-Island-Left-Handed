@@ -1158,6 +1158,7 @@ object IslandHooks {
             }
             if (isDigitTextIsland(obj)) applyDigitTimeOffset(obj, context)
             shiftAppIcon(obj, context)
+            applyAppContentOffset(obj, context)
             applyFakeArtWave(obj, context, 0f, 0f, 0f, 0f)
             return
         }
@@ -1181,6 +1182,7 @@ object IslandHooks {
             }
         }
         shiftAppIcon(obj, context)
+        applyAppContentOffset(obj, context)
         val areaRight = Reflect.call(obj, "getBigIslandAreaRight")
         if (areaRight is View) {
             if (areaRight.translationX != waveDx) areaRight.translationX = waveDx
@@ -1431,6 +1433,33 @@ object IslandHooks {
             }
         } catch (error: Throwable) {
             IslandLog.e("shiftAppIcon", error)
+        }
+    }
+
+    private fun applyAppContentOffset(obj: Any?, context: Context) {
+        if (obj !is View) return
+        try {
+            val castIsland = isXiaomiFunctionIsland(obj)
+            val picName = leftPicName(obj)
+            val appIsland = !castIsland &&
+                !isDigitTextIsland(obj) &&
+                (picName == null ||
+                    (!picName.contains("album") &&
+                        !picName.contains("media") &&
+                        !picName.contains("cover"))) &&
+                hasAppIcon(obj, context)
+            val active = appIsland && Cfg.stateActive(Cfg.S_APP_ICON, context)
+            val dx = if (active) Cfg.appContentDx().toFloat() else 0f
+            val dy = if (active) Cfg.appContentDy().toFloat() else 0f
+            for (name in arrayOf("island_container_module_text", "island_container_module_right_text")) {
+                val id = Reflect.id(context, name)
+                if (id == 0) continue
+                val content = obj.findViewById<View>(id) ?: continue
+                if (content.translationX != dx) content.translationX = dx
+                if (content.translationY != dy) content.translationY = dy
+            }
+        } catch (error: Throwable) {
+            IslandLog.e("applyAppContentOffset", error)
         }
     }
 

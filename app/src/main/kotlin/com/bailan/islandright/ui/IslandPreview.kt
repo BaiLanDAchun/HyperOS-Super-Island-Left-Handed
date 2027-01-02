@@ -205,6 +205,11 @@ private fun IslandPreviewCanvas(
         val digitTimeShiftX = if (digitEnabled) (settings.digitTimeDx * scale).dp else 0.dp
         val digitTimeShiftY = if (digitEnabled) (settings.digitTimeDy * scale).dp else 0.dp
         val appIconShift = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_APP_ICON), scale)
+        val appEnabled = settings.effectiveEnabled(
+            IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_APP_ICON),
+        )
+        val appContentShiftX = if (appEnabled) (settings.appContentDx * scale).dp else 0.dp
+        val appContentShiftY = if (appEnabled) (settings.appContentDy * scale).dp else 0.dp
         val expShiftX = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_EXPANDED), scale)
         val expShiftY = elementShiftY(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_EXPANDED), scale)
 
@@ -353,6 +358,8 @@ private fun IslandPreviewCanvas(
                     waveShift = 0.dp,
                     digitShift = 0.dp,
                     appShift = appIconShift,
+                    appContentShiftX = appContentShiftX,
+                    appContentShiftY = appContentShiftY,
                     highlightApp = highlightIndex == 8,
                 )
             }
@@ -465,6 +472,8 @@ private fun BigCapsule(
     waveShift: Dp,
     digitShift: Dp,
     appShift: Dp,
+    appContentShiftX: Dp = 0.dp,
+    appContentShiftY: Dp = 0.dp,
     highlightCapsule: Boolean = false,
     highlightArt: Boolean = false,
     highlightWave: Boolean = false,
@@ -575,7 +584,8 @@ private fun BigCapsule(
                     text = "导航中",
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .padding(start = 42.dp),
+                        .padding(start = 42.dp)
+                        .offset(x = appContentShiftX, y = appContentShiftY),
                     color = Color.White.copy(alpha = 0.92f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,

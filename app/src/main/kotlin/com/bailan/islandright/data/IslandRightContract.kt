@@ -20,6 +20,8 @@ object IslandRightContract {
     const val KEY_DIGIT_TIME_DY = "digit_time_dy"
     const val KEY_DIGIT_CALL_TIME_DX = "digit_call_time_dx"
     const val KEY_DIGIT_CALL_TIME_DY = "digit_call_time_dy"
+    const val KEY_APP_CONTENT_DX = "app_content_dx"
+    const val KEY_APP_CONTENT_DY = "app_content_dy"
 
     /** Local-only: the cutout-derived left anchor is initialized only on the first app launch. */
     const val KEY_CUTOUT_INITIALIZED = "cutout_initialized"
@@ -154,6 +156,8 @@ data class IslandRightSettings(
     val digitTimeDy: Int = 0,
     val digitCallTimeDx: Int = 0,
     val digitCallTimeDy: Int = 0,
+    val appContentDx: Int = 0,
+    val appContentDy: Int = 0,
     val states: Map<String, IslandStateSettings> = defaultStates(),
 ) {
     fun state(index: Int): IslandStateSettings =
@@ -222,6 +226,14 @@ data class IslandRightSettings(
                 IslandRightContract.STATE_OFFSET_MAX,
             ),
             digitCallTimeDy = digitCallTimeDy.coerceIn(
+                IslandRightContract.STATE_OFFSET_MIN,
+                IslandRightContract.STATE_OFFSET_MAX,
+            ),
+            appContentDx = appContentDx.coerceIn(
+                IslandRightContract.STATE_OFFSET_MIN,
+                IslandRightContract.STATE_OFFSET_MAX,
+            ),
+            appContentDy = appContentDy.coerceIn(
                 IslandRightContract.STATE_OFFSET_MIN,
                 IslandRightContract.STATE_OFFSET_MAX,
             ),

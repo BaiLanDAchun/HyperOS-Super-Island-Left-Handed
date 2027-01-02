@@ -580,6 +580,7 @@ private fun StateCard(
         mutableFloatStateOf(currentWidth.toFloat())
     }
     val digitIconIndex = IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_DIGIT_ICON)
+    val appIconIndex = IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_APP_ICON)
     var timeXDraft by remember(index, repository.revision) {
         mutableFloatStateOf(settings.digitTimeDx.toFloat())
     }
@@ -591,6 +592,12 @@ private fun StateCard(
     }
     var callTimeYDraft by remember(index, repository.revision) {
         mutableFloatStateOf(settings.digitCallTimeDy.toFloat())
+    }
+    var appContentXDraft by remember(index, repository.revision) {
+        mutableFloatStateOf(settings.appContentDx.toFloat())
+    }
+    var appContentYDraft by remember(index, repository.revision) {
+        mutableFloatStateOf(settings.appContentDy.toFloat())
     }
 
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -648,6 +655,58 @@ private fun StateCard(
                 enabled = settings.enabled && state.enabled,
                 onClick = onSelect,
             )
+            if (index == appIconIndex) {
+                SmallTitle(
+                    text = "内容显示",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                )
+                PreciseSliderPreference(
+                    value = appContentXDraft,
+                    onValueChange = { value ->
+                        appContentXDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.appContentDx) {
+                            repository.setAppContentPosition(
+                                rounded,
+                                repository.settings.appContentDy,
+                            )
+                        }
+                    },
+                    title = "内容 X 偏移",
+                    valueText = "${signed(appContentXDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                PreciseSliderPreference(
+                    value = appContentYDraft,
+                    onValueChange = { value ->
+                        appContentYDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.appContentDy) {
+                            repository.setAppContentPosition(
+                                repository.settings.appContentDx,
+                                rounded,
+                            )
+                        }
+                    },
+                    title = "内容 Y 偏移",
+                    valueText = "${signed(appContentYDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+            }
             if (index == digitIconIndex) {
                 SmallTitle(
                     text = "时间数字显示",

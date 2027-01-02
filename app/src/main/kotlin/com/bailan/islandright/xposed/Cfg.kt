@@ -18,6 +18,8 @@ private class LeftIslandSnapshot(
     val digitTimeDy: Int,
     val digitCallTimeDx: Int,
     val digitCallTimeDy: Int,
+    val appContentDx: Int,
+    val appContentDy: Int,
     val stateOn: BooleanArray,
     val dx: IntArray,
     val dy: IntArray,
@@ -88,6 +90,8 @@ object Cfg {
             digitTimeDy = normalized.digitTimeDy,
             digitCallTimeDx = normalized.digitCallTimeDx,
             digitCallTimeDy = normalized.digitCallTimeDy,
+            appContentDx = normalized.appContentDx,
+            appContentDy = normalized.appContentDy,
             stateOn = enabled,
             dx = dx,
             dy = dy,
@@ -153,6 +157,11 @@ object Cfg {
     fun digitCallTimeDx(): Int = snapshot.digitCallTimeDx
 
     fun digitCallTimeDy(): Int = snapshot.digitCallTimeDy
+
+    /** Position offsets for third-party app-island notification content. */
+    fun appContentDx(): Int = snapshot.appContentDx
+
+    fun appContentDy(): Int = snapshot.appContentDy
 
     fun expDx(): Int = offsetX(S_EXP)
 
