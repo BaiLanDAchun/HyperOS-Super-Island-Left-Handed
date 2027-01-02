@@ -155,12 +155,16 @@ class SettingsRepository(context: Context) {
                 ?.toInt() ?: 0,
             appContentDx = (values[IslandRightContract.KEY_APP_CONTENT_DX] as? Number)?.toInt() ?: 0,
             appContentDy = (values[IslandRightContract.KEY_APP_CONTENT_DY] as? Number)?.toInt() ?: 0,
-            smsContentDx = (values[IslandRightContract.KEY_SMS_CONTENT_DX] as? Number)?.toInt() ?: 0,
-            smsContentDy = (values[IslandRightContract.KEY_SMS_CONTENT_DY] as? Number)?.toInt() ?: 0,
+            smsContentDx = (values[IslandRightContract.KEY_SMS_CONTENT_DX] as? Number)?.toInt()
+                ?: IslandRightContract.DEFAULT_SMS_CONTENT_DX,
+            smsContentDy = (values[IslandRightContract.KEY_SMS_CONTENT_DY] as? Number)?.toInt()
+                ?: IslandRightContract.DEFAULT_SMS_CONTENT_DY,
             smsTextDx = (values[IslandRightContract.KEY_SMS_TEXT_DX] as? Number)?.toInt()
-                ?: ((values[IslandRightContract.KEY_SMS_CONTENT_DX] as? Number)?.toInt() ?: 0),
+                ?: (values[IslandRightContract.KEY_SMS_CONTENT_DX] as? Number)?.toInt()
+                ?: IslandRightContract.DEFAULT_SMS_TEXT_DX,
             smsTextDy = (values[IslandRightContract.KEY_SMS_TEXT_DY] as? Number)?.toInt()
-                ?: ((values[IslandRightContract.KEY_SMS_CONTENT_DY] as? Number)?.toInt() ?: 0),
+                ?: (values[IslandRightContract.KEY_SMS_CONTENT_DY] as? Number)?.toInt()
+                ?: IslandRightContract.DEFAULT_SMS_TEXT_DY,
             states = states,
         ).normalized()
     }

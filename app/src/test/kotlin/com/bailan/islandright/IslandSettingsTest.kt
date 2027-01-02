@@ -14,12 +14,14 @@ class IslandSettingsTest {
     @Test
     fun defaultsMirrorReferenceModule() {
         val settings = IslandRightSettings()
-        assertEquals(82, settings.anchorX)
+        assertEquals(102, settings.anchorX)
         assertEquals(60, settings.anchorY)
         assertEquals(0, settings.state(0).dx)
         assertEquals(54, settings.state(4).dx)
-        assertEquals(-187, settings.state(5).dx)
+        assertEquals(-204, settings.state(5).dx)
         assertEquals(4, settings.state(8).dx)
+        assertEquals(-85, settings.smsContentDx)
+        assertEquals(-100, settings.smsTextDx)
         assertEquals(0, settings.state(8).dy)
         assertFalse(settings.state(2).enabled)
         assertTrue(settings.state(0).enabled)
@@ -67,7 +69,7 @@ class IslandSettingsTest {
         )
         Cfg.apply(settings)
 
-        assertEquals(82, Cfg.bigX())
+        assertEquals(102, Cfg.bigX())
         assertEquals(60, Cfg.bigY())
         assertTrue(Cfg.stateOn(0))
         assertEquals(10, Cfg.artDx())

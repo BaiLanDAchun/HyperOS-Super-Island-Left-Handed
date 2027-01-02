@@ -65,16 +65,40 @@ object IslandParamsJson {
                 digitCallTimeDy = root.optInt(IslandRightContract.KEY_DIGIT_CALL_TIME_DY, 0),
                 appContentDx = root.optInt(IslandRightContract.KEY_APP_CONTENT_DX, 0),
                 appContentDy = root.optInt(IslandRightContract.KEY_APP_CONTENT_DY, 0),
-                smsContentDx = root.optInt(IslandRightContract.KEY_SMS_CONTENT_DX, 0),
-                smsContentDy = root.optInt(IslandRightContract.KEY_SMS_CONTENT_DY, 0),
-                smsTextDx = root.optInt(
-                    IslandRightContract.KEY_SMS_TEXT_DX,
-                    root.optInt(IslandRightContract.KEY_SMS_CONTENT_DX, 0),
+                smsContentDx = root.optInt(
+                    IslandRightContract.KEY_SMS_CONTENT_DX,
+                    IslandRightContract.DEFAULT_SMS_CONTENT_DX,
                 ),
-                smsTextDy = root.optInt(
-                    IslandRightContract.KEY_SMS_TEXT_DY,
-                    root.optInt(IslandRightContract.KEY_SMS_CONTENT_DY, 0),
+                smsContentDy = root.optInt(
+                    IslandRightContract.KEY_SMS_CONTENT_DY,
+                    IslandRightContract.DEFAULT_SMS_CONTENT_DY,
                 ),
+                smsTextDx = if (root.has(IslandRightContract.KEY_SMS_TEXT_DX)) {
+                    root.optInt(
+                        IslandRightContract.KEY_SMS_TEXT_DX,
+                        IslandRightContract.DEFAULT_SMS_TEXT_DX,
+                    )
+                } else if (root.has(IslandRightContract.KEY_SMS_CONTENT_DX)) {
+                    root.optInt(
+                        IslandRightContract.KEY_SMS_CONTENT_DX,
+                        IslandRightContract.DEFAULT_SMS_TEXT_DX,
+                    )
+                } else {
+                    IslandRightContract.DEFAULT_SMS_TEXT_DX
+                },
+                smsTextDy = if (root.has(IslandRightContract.KEY_SMS_TEXT_DY)) {
+                    root.optInt(
+                        IslandRightContract.KEY_SMS_TEXT_DY,
+                        IslandRightContract.DEFAULT_SMS_TEXT_DY,
+                    )
+                } else if (root.has(IslandRightContract.KEY_SMS_CONTENT_DY)) {
+                    root.optInt(
+                        IslandRightContract.KEY_SMS_CONTENT_DY,
+                        IslandRightContract.DEFAULT_SMS_TEXT_DY,
+                    )
+                } else {
+                    IslandRightContract.DEFAULT_SMS_TEXT_DY
+                },
             )
             val states = root.optJSONArray("states")
             if (states != null) {

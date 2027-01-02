@@ -114,14 +114,34 @@ object IslandRightConfigStore {
             digitCallTimeDy = values[IslandRightContract.KEY_DIGIT_CALL_TIME_DY].asInt(0),
             appContentDx = values[IslandRightContract.KEY_APP_CONTENT_DX].asInt(0),
             appContentDy = values[IslandRightContract.KEY_APP_CONTENT_DY].asInt(0),
-            smsContentDx = values[IslandRightContract.KEY_SMS_CONTENT_DX].asInt(0),
-            smsContentDy = values[IslandRightContract.KEY_SMS_CONTENT_DY].asInt(0),
-            smsTextDx = values[IslandRightContract.KEY_SMS_TEXT_DX].asInt(
-                values[IslandRightContract.KEY_SMS_CONTENT_DX].asInt(0),
+            smsContentDx = values[IslandRightContract.KEY_SMS_CONTENT_DX].asInt(
+                IslandRightContract.DEFAULT_SMS_CONTENT_DX,
             ),
-            smsTextDy = values[IslandRightContract.KEY_SMS_TEXT_DY].asInt(
-                values[IslandRightContract.KEY_SMS_CONTENT_DY].asInt(0),
+            smsContentDy = values[IslandRightContract.KEY_SMS_CONTENT_DY].asInt(
+                IslandRightContract.DEFAULT_SMS_CONTENT_DY,
             ),
+            smsTextDx = if (values.containsKey(IslandRightContract.KEY_SMS_TEXT_DX)) {
+                values[IslandRightContract.KEY_SMS_TEXT_DX].asInt(
+                    IslandRightContract.DEFAULT_SMS_TEXT_DX,
+                )
+            } else if (values.containsKey(IslandRightContract.KEY_SMS_CONTENT_DX)) {
+                values[IslandRightContract.KEY_SMS_CONTENT_DX].asInt(
+                    IslandRightContract.DEFAULT_SMS_TEXT_DX,
+                )
+            } else {
+                IslandRightContract.DEFAULT_SMS_TEXT_DX
+            },
+            smsTextDy = if (values.containsKey(IslandRightContract.KEY_SMS_TEXT_DY)) {
+                values[IslandRightContract.KEY_SMS_TEXT_DY].asInt(
+                    IslandRightContract.DEFAULT_SMS_TEXT_DY,
+                )
+            } else if (values.containsKey(IslandRightContract.KEY_SMS_CONTENT_DY)) {
+                values[IslandRightContract.KEY_SMS_CONTENT_DY].asInt(
+                    IslandRightContract.DEFAULT_SMS_TEXT_DY,
+                )
+            } else {
+                IslandRightContract.DEFAULT_SMS_TEXT_DY
+            },
             states = states,
         ).normalized()
     }

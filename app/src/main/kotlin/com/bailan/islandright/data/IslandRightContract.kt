@@ -37,8 +37,12 @@ object IslandRightContract {
     const val KEY_HIDE_LAUNCHER = "hide_launcher"
 
     const val DEFAULT_ENABLED = true
-    const val DEFAULT_ANCHOR_X = 82
+    const val DEFAULT_ANCHOR_X = 102
     const val DEFAULT_ANCHOR_Y = 60
+    const val DEFAULT_SMS_CONTENT_DX = -85
+    const val DEFAULT_SMS_CONTENT_DY = 0
+    const val DEFAULT_SMS_TEXT_DX = -100
+    const val DEFAULT_SMS_TEXT_DY = 0
 
     /** Big-island width in dp; 0 keeps the system default length. */
     const val DEFAULT_BIG_WIDTH = 0
@@ -110,7 +114,7 @@ object IslandRightContract {
 
     /** Built-in defaults mirrored from the reference module. */
     val DEFAULT_STATE_ENABLED = listOf(true, true, false, true, true, true, true, true, true, true, true)
-    val DEFAULT_STATE_DX = listOf(0, 0, 0, 0, 54, -187, 0, 0, 4, 0, 0)
+    val DEFAULT_STATE_DX = listOf(0, 0, 0, 0, 54, -204, 0, 0, 4, 0, 0)
     val DEFAULT_STATE_DY = listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
     /**
@@ -166,10 +170,10 @@ data class IslandRightSettings(
     val digitCallTimeDy: Int = 0,
     val appContentDx: Int = 0,
     val appContentDy: Int = 0,
-    val smsContentDx: Int = 0,
-    val smsContentDy: Int = 0,
-    val smsTextDx: Int = 0,
-    val smsTextDy: Int = 0,
+    val smsContentDx: Int = IslandRightContract.DEFAULT_SMS_CONTENT_DX,
+    val smsContentDy: Int = IslandRightContract.DEFAULT_SMS_CONTENT_DY,
+    val smsTextDx: Int = IslandRightContract.DEFAULT_SMS_TEXT_DX,
+    val smsTextDy: Int = IslandRightContract.DEFAULT_SMS_TEXT_DY,
     val states: Map<String, IslandStateSettings> = defaultStates(),
 ) {
     fun state(index: Int): IslandStateSettings =
