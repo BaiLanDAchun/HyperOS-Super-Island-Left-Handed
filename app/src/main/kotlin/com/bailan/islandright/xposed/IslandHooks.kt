@@ -1446,6 +1446,7 @@ object IslandHooks {
      * Keep that native layout; offer independent offsets for the two parts.
      */
     private fun applySmsContent(obj: View, context: Context, active: Boolean) {
+        val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
         fun find(name: String): View? {
             val id = Reflect.id(context, name)
             return if (id == 0) null else obj.findViewById(id)
@@ -1459,16 +1460,27 @@ object IslandHooks {
             find("island_title"),
             find("island_container_module_same_width_digit"),
         ).distinct()
-        val textViews = mutableListOf<View>()
         val fadeLayout = find("fixed_width_fade_layout")
-        if (fadeLayout != null) {
-            textViews += fadeLayout
-        } else {
-            find("fixed_width_text")?.let { textViews += it }
-            find("unit_text")?.let { textViews += it }
+        val textViews = listOfNotNull(
+            find("fixed_width_text"),
+            find("unit_text"),
+        ).distinct().toMutableList()
+        if (textViews.isEmpty()) {
+            find("island_content")?.let { textViews += it }
+            find("island_front_title")?.let { textViews += it }
+            fadeLayout?.let { textViews += it }
         }
-        find("island_content")?.let { if (it !in textViews) textViews += it }
-        find("island_front_title")?.let { if (it !in textViews) textViews += it }
+        // The prompt text sits in a fade layout whose layer is sized to the
+        // original text. Make that layer large enough so moving the text does
+        // not clip it; moving the child (not the parent) also keeps the island
+        // width/anchor untouched.
+        if (fadeLayout != null) {
+            if (fadeLayout is ViewGroup) {
+                if (fadeLayout.clipChildren) fadeLayout.clipChildren = false
+                if (fadeLayout.clipToPadding) fadeLayout.clipToPadding = false
+            }
+            Reflect.call(fadeLayout, "setShowEdgeFade", false)
+        }
         val numberDx = if (active) Cfg.smsContentDx().toFloat() else 0f
         val numberDy = if (active) Cfg.smsContentDy().toFloat() else 0f
         val textDx = if (active) Cfg.smsTextDx().toFloat() else 0f
@@ -1479,6 +1491,14 @@ object IslandHooks {
             digitTimeApplied[view] = true
         }
         for (view in textViews) {
+            var parent = view.parent
+            var depth = 0
+            while (parent is ViewGroup && depth < 8 && parent !== capsule) {
+                if (parent.clipChildren) parent.clipChildren = false
+                if (parent.clipToPadding) parent.clipToPadding = false
+                parent = parent.parent
+                depth++
+            }
             if (view.translationX != textDx) view.translationX = textDx
             if (view.translationY != textDy) view.translationY = textDy
             digitTimeApplied[view] = true
