@@ -64,6 +64,7 @@ object IslandRightContract {
     const val STATE_DIGIT_ICON = "digiticon"
     const val STATE_APP_ICON = "appicon"
     const val STATE_CHARGE = "charge"
+    const val STATE_SMS = "sms"
 
     val STATE_KEYS = listOf(
         STATE_BIG,
@@ -76,6 +77,7 @@ object IslandRightContract {
         STATE_DIGIT_ICON,
         STATE_APP_ICON,
         STATE_CHARGE,
+        STATE_SMS,
     )
 
     val STATE_NAMES = listOf(
@@ -89,6 +91,7 @@ object IslandRightContract {
         "功能性软件岛内图标",
         "第三方软件岛内图标",
         "充电岛",
+        "短信岛",
     )
 
     val STATE_HINTS = listOf(
@@ -102,26 +105,27 @@ object IslandRightContract {
         "包含录音、倒计时、秒表等系统功能的图标位置",
         "功能性软件岛里的 App 图标位置",
         "充电 / 快充状态下的岛屿长度",
+        "验证码短信岛：独立长度与短信数字/提示文字",
     )
 
     /** Built-in defaults mirrored from the reference module. */
-    val DEFAULT_STATE_ENABLED = listOf(true, true, false, true, true, true, true, true, true, true)
-    val DEFAULT_STATE_DX = listOf(0, 0, 0, 0, 54, -187, 0, 0, 4, 0)
-    val DEFAULT_STATE_DY = listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    val DEFAULT_STATE_ENABLED = listOf(true, true, false, true, true, true, true, true, true, true, true)
+    val DEFAULT_STATE_DX = listOf(0, 0, 0, 0, 54, -187, 0, 0, 4, 0, 0)
+    val DEFAULT_STATE_DY = listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
     /**
      * Per-style island length limits in dp. 0 in [IslandStateSettings.width]
      * means "leave the system width alone". Styles never borrow each other's
      * width, and a style width never borrows the global big-island width.
      */
-    val STATE_WIDTH_MIN = listOf(120, 60, 60, 200, 120, 120, 60, 120, 120, 120)
-    val STATE_WIDTH_MAX = listOf(300, 200, 200, 500, 300, 300, 200, 300, 300, 300)
+    val STATE_WIDTH_MIN = listOf(120, 60, 60, 200, 120, 120, 60, 120, 120, 120, 80)
+    val STATE_WIDTH_MAX = listOf(300, 200, 200, 500, 300, 300, 200, 300, 300, 300, 300)
 
     /** Sub and charging length rows are length-only. Big length lives on the main page. */
     val LENGTH_ONLY_STATE_INDICES = setOf(2, 9)
 
     /** Styles editable in the custom page; big length is controlled on the main page. */
-    val EDITABLE_STATE_INDICES = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9)
+    val EDITABLE_STATE_INDICES = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
 
     const val PARAMS_FORMAT = "left-island-params"
     const val PARAMS_VERSION = 1

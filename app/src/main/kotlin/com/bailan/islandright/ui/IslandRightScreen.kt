@@ -608,6 +608,7 @@ private fun StateCard(
     }
     val digitIconIndex = IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_DIGIT_ICON)
     val appIconIndex = IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_APP_ICON)
+    val smsIndex = IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_SMS)
     var timeXDraft by remember(index, repository.revision) {
         mutableFloatStateOf(settings.digitTimeDx.toFloat())
     }
@@ -650,7 +651,7 @@ private fun StateCard(
                 title = IslandRightContract.STATE_NAMES[index],
                 enabled = settings.enabled,
             )
-            if (index != appIconIndex && index != digitIconIndex) {
+            if (index != appIconIndex && index != digitIconIndex && index != smsIndex) {
                 PreciseSliderPreference(
                     value = xDraft,
                     onValueChange = { value ->
@@ -849,6 +850,9 @@ private fun StateCard(
                     enabled = settings.enabled && state.enabled,
                     onClick = onSelect,
                 )
+
+            }
+            if (index == smsIndex) {
                 SmallTitle(
                     text = "短信数字 / 提示文字",
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),

@@ -219,6 +219,15 @@ object IslandHooks {
                 result
             }
         }
+        val focusModelTemplate = Reflect.cls(
+            "miui.systemui.notification.focus.model.Template",
+            loader,
+        )
+        if (focusModelTemplate != null) {
+            hookAfter(module, focusModelTemplate, "getEnableFloat", 0, "disableFocusFloatModel") { _, result ->
+                if (result is Boolean) false else result
+            }
+        }
         val focusTemplateV3 = Reflect.cls(
             "miui.systemui.notification.focus.templateV3.TemplateFactoryV3",
             loader,
@@ -238,6 +247,9 @@ object IslandHooks {
             loader,
         )
         if (focusTemplate != null) {
+            hookAfter(module, focusTemplate, "getEnableFloat", 0, "disableFocusFloatV1Flag") { _, result ->
+                if (result is Boolean) false else result
+            }
             hookAfter(module, focusTemplate, "wrapNotification", 3, "disableFocusFloatV1") { chain, result ->
                 val context = chain.args.getOrNull(0) as? Context
                 if (Cfg.active(context)) {
@@ -1126,6 +1138,7 @@ object IslandHooks {
             if (chargeWidth > 0) IslandLog.i("charge style width=$chargeWidth dp")
             return chargeWidth
         }
+        if (isSmsIsland(view)) return Cfg.stateWidth(Cfg.S_SMS)
         if (isDigitTextIsland(view) || isFunctionalIsland(view)) {
             return Cfg.stateWidth(Cfg.S_DIGIT_ICON)
         }
@@ -1420,7 +1433,7 @@ object IslandHooks {
         val active = Cfg.stateActive(Cfg.S_DIGIT_ICON, context) &&
             !isChargingIsland(obj, context)
         if (isSmsIsland(obj)) {
-            applySmsContent(obj, context, active)
+            applySmsContent(obj, context, Cfg.stateActive(Cfg.S_SMS, context))
             return
         }
         val callIsland = isCallIsland(obj)

@@ -49,6 +49,7 @@ object Cfg {
     const val S_DIGIT_ICON = 7
     const val S_APP_ICON = 8
     const val S_CHARGE = 9
+    const val S_SMS = 10
 
     val STATE_KEYS = IslandRightContract.STATE_KEYS
     val STATE_NAMES = IslandRightContract.STATE_NAMES
