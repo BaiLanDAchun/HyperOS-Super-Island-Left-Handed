@@ -56,6 +56,8 @@ object IslandHooks {
         "com.miui.smsextra",
         "com.miui.mms",
         "com.xiaomi.messaging",
+        // Self-triggered test notification from the settings app.
+        "com.bailan.islandright",
     )
 
     private const val ANIM_WINDOW_MS = 600L
@@ -1431,21 +1433,42 @@ object IslandHooks {
             centerViewHorizontally(outer, capsule)
             digitTimeApplied[outer] = true
         }
-        val number = find("island_title")
-            ?: find("island_container_module_same_width_digit")
+        val title = find("island_title")
+        val content = find("island_content")
+        val frontTitle = find("island_front_title")
+        val candidates = listOfNotNull(title, content, frontTitle).distinct()
+        val numberViews = mutableListOf<View>()
+        val textViews = mutableListOf<View>()
+        for (view in candidates) {
+            val value = (view as? TextView)?.text?.toString().orEmpty()
+            val digits = value.count { it.isDigit() }
+            if (digits >= 3 && digits * 2 >= value.length) {
+                numberViews += view
+            } else {
+                textViews += view
+            }
+        }
+        // Some dynamic-island versions expose the code in a dedicated
+        // same-width-digit layout instead of island_title.
+        val digitLayout = find("island_container_module_same_width_digit")
             ?: find("fixed_width_fade_layout")
-        val text = find("island_content")
-        val prompt = find("island_front_title")
+        if (digitLayout != null && digitLayout !in candidates) {
+            numberViews += digitLayout
+        }
+        if (numberViews.isEmpty()) {
+            // Fallback: title was the number in the original layout.
+            title?.let { numberViews += it }
+        }
         val numberDx = if (active) Cfg.smsContentDx().toFloat() else 0f
         val numberDy = if (active) Cfg.smsContentDy().toFloat() else 0f
         val textDx = if (active) Cfg.smsTextDx().toFloat() else 0f
         val textDy = if (active) Cfg.smsTextDy().toFloat() else 0f
-        if (number != null) {
-            if (number.translationX != numberDx) number.translationX = numberDx
-            if (number.translationY != numberDy) number.translationY = numberDy
-            digitTimeApplied[number] = true
+        for (view in numberViews) {
+            if (view.translationX != numberDx) view.translationX = numberDx
+            if (view.translationY != numberDy) view.translationY = numberDy
+            digitTimeApplied[view] = true
         }
-        for (view in listOfNotNull(text, prompt)) {
+        for (view in textViews) {
             if (view.translationX != textDx) view.translationX = textDx
             if (view.translationY != textDy) view.translationY = textDy
             digitTimeApplied[view] = true
