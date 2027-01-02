@@ -43,6 +43,9 @@ class SettingsRepository(context: Context) {
     fun setAppContentPosition(dx: Int, dy: Int) =
         update(settings.copy(appContentDx = dx, appContentDy = dy))
 
+    fun setSmsContentPosition(dx: Int, dy: Int) =
+        update(settings.copy(smsContentDx = dx, smsContentDy = dy))
+
     fun setHideLauncher(hidden: Boolean): Boolean {
         if (!LauncherIcon.setHidden(appContext, hidden)) return false
         prefs.edit()
@@ -98,6 +101,8 @@ class SettingsRepository(context: Context) {
             .putInt(IslandRightContract.KEY_DIGIT_CALL_TIME_DY, normalized.digitCallTimeDy)
             .putInt(IslandRightContract.KEY_APP_CONTENT_DX, normalized.appContentDx)
             .putInt(IslandRightContract.KEY_APP_CONTENT_DY, normalized.appContentDy)
+            .putInt(IslandRightContract.KEY_SMS_CONTENT_DX, normalized.smsContentDx)
+            .putInt(IslandRightContract.KEY_SMS_CONTENT_DY, normalized.smsContentDy)
             .putBoolean(IslandRightContract.KEY_LOG, false)
             .apply {
                 IslandRightContract.STATE_KEYS.forEachIndexed { index, key ->
@@ -145,6 +150,8 @@ class SettingsRepository(context: Context) {
                 ?.toInt() ?: 0,
             appContentDx = (values[IslandRightContract.KEY_APP_CONTENT_DX] as? Number)?.toInt() ?: 0,
             appContentDy = (values[IslandRightContract.KEY_APP_CONTENT_DY] as? Number)?.toInt() ?: 0,
+            smsContentDx = (values[IslandRightContract.KEY_SMS_CONTENT_DX] as? Number)?.toInt() ?: 0,
+            smsContentDy = (values[IslandRightContract.KEY_SMS_CONTENT_DY] as? Number)?.toInt() ?: 0,
             states = states,
         ).normalized()
     }

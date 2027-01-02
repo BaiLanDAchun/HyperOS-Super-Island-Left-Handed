@@ -167,6 +167,10 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
                     ?: 0,
                 appContentDy = (values[IslandRightContract.KEY_APP_CONTENT_DY] as? Number)?.toInt()
                     ?: 0,
+                smsContentDx = (values[IslandRightContract.KEY_SMS_CONTENT_DX] as? Number)?.toInt()
+                    ?: 0,
+                smsContentDy = (values[IslandRightContract.KEY_SMS_CONTENT_DY] as? Number)?.toInt()
+                    ?: 0,
                 states = states,
             ).normalized()
 
@@ -183,6 +187,8 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
             editor.putInt(IslandRightContract.KEY_DIGIT_CALL_TIME_DY, settings.digitCallTimeDy)
             editor.putInt(IslandRightContract.KEY_APP_CONTENT_DX, settings.appContentDx)
             editor.putInt(IslandRightContract.KEY_APP_CONTENT_DY, settings.appContentDy)
+            editor.putInt(IslandRightContract.KEY_SMS_CONTENT_DX, settings.smsContentDx)
+            editor.putInt(IslandRightContract.KEY_SMS_CONTENT_DY, settings.smsContentDy)
             editor.putBoolean(IslandRightContract.KEY_LOG, false)
             IslandRightContract.STATE_KEYS.forEachIndexed { index, key ->
                 val state = settings.state(index)
@@ -213,6 +219,8 @@ class IslandRightApp : Application(), XposedServiceHelper.OnServiceListener {
             add(IslandRightContract.KEY_DIGIT_CALL_TIME_DY)
             add(IslandRightContract.KEY_APP_CONTENT_DX)
             add(IslandRightContract.KEY_APP_CONTENT_DY)
+            add(IslandRightContract.KEY_SMS_CONTENT_DX)
+            add(IslandRightContract.KEY_SMS_CONTENT_DY)
             add(IslandRightContract.KEY_LOG)
             addAll(IslandRightContract.STATE_KEYS.flatMap { key ->
                 listOf(

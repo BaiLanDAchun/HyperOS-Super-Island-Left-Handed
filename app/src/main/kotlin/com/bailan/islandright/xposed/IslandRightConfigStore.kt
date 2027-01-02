@@ -114,6 +114,8 @@ object IslandRightConfigStore {
             digitCallTimeDy = values[IslandRightContract.KEY_DIGIT_CALL_TIME_DY].asInt(0),
             appContentDx = values[IslandRightContract.KEY_APP_CONTENT_DX].asInt(0),
             appContentDy = values[IslandRightContract.KEY_APP_CONTENT_DY].asInt(0),
+            smsContentDx = values[IslandRightContract.KEY_SMS_CONTENT_DX].asInt(0),
+            smsContentDy = values[IslandRightContract.KEY_SMS_CONTENT_DY].asInt(0),
             states = states,
         ).normalized()
     }

@@ -190,10 +190,15 @@ private fun IslandPreviewCanvas(
             label = "islandPreviewY",
         )
 
-        val artShift = elementShift(settings, IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_ART), scale)
+        val artIndex = IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_ART)
+        val artShift = if (settings.effectiveEnabled(artIndex)) {
+            ((settings.state(artIndex).dx - IslandRightContract.defaultDx(artIndex)) * scale).dp
+        } else {
+            0.dp
+        }
         val waveIndex = IslandRightContract.STATE_KEYS.indexOf(IslandRightContract.STATE_WAVE)
         val waveShift = if (settings.effectiveEnabled(waveIndex)) {
-            ((settings.state(waveIndex).dx + 150) * scale).dp
+            ((settings.state(waveIndex).dx - IslandRightContract.defaultDx(waveIndex)) * scale).dp
         } else {
             0.dp
         }
@@ -405,6 +410,7 @@ private fun IslandPreviewCanvas(
                     waveShift = 0.dp,
                     digitShift = 0.dp,
                     appShift = 0.dp,
+                    alignIconRight = false,
                     highlightCapsule = highlightIndex == 9,
                 )
             }
@@ -474,6 +480,7 @@ private fun BigCapsule(
     appShift: Dp,
     appContentShiftX: Dp = 0.dp,
     appContentShiftY: Dp = 0.dp,
+    alignIconRight: Boolean = true,
     highlightCapsule: Boolean = false,
     highlightArt: Boolean = false,
     highlightWave: Boolean = false,
@@ -492,49 +499,50 @@ private fun BigCapsule(
     ) {
         when (content) {
             CapsuleContent.MEDIA -> {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 11.dp)
-                        .offset(x = artShift)
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    PreviewIslandContent.copy(alpha = 0.82f),
-                                    PreviewIslandContent.copy(alpha = 0.32f),
+                Row(
+                    modifier = Modifier.align(Alignment.Center),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = artShift)
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        PreviewIslandContent.copy(alpha = 0.82f),
+                                        PreviewIslandContent.copy(alpha = 0.32f),
+                                    ),
                                 ),
-                            ),
-                        )
-                        .targetRing(highlightArt, CircleShape),
-                )
-                EqualizerIcon(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 78.dp)
-                        .offset(x = waveShift)
-                        .width(24.dp)
-                        .height(16.dp)
-                        .targetRing(highlightWave, RoundedCornerShape(4.dp)),
-                )
-                Text(
-                    text = "1:24",
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 14.dp),
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+                            )
+                            .targetRing(highlightArt, CircleShape),
+                    )
+                    EqualizerIcon(
+                        modifier = Modifier
+                            .offset(x = waveShift)
+                            .width(24.dp)
+                            .height(16.dp)
+                            .targetRing(highlightWave, RoundedCornerShape(4.dp)),
+                    )
+                    Text(
+                        text = "1:24",
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
             }
 
             CapsuleContent.DIGIT -> {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 12.dp)
-                        .offset(x = digitShift)
+                        .align(if (alignIconRight) Alignment.CenterEnd else Alignment.CenterStart)
+                        .padding(
+                            end = if (alignIconRight) 16.dp else 0.dp,
+                            start = if (alignIconRight) 0.dp else 12.dp,
+                        )
                         .width(24.dp)
                         .height(20.dp)
                         .clip(RoundedCornerShape(6.dp))
@@ -553,8 +561,7 @@ private fun BigCapsule(
                 Text(
                     text = "00:12",
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 44.dp)
+                        .align(Alignment.Center)
                         .offset(x = timeShiftX, y = timeShiftY),
                     color = Color.White.copy(alpha = 0.92f),
                     fontSize = 11.sp,
@@ -565,9 +572,8 @@ private fun BigCapsule(
             CapsuleContent.APP -> {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 12.dp)
-                        .offset(x = appShift)
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 16.dp)
                         .size(20.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(
@@ -583,8 +589,7 @@ private fun BigCapsule(
                 Text(
                     text = "导航中",
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 42.dp)
+                        .align(Alignment.Center)
                         .offset(x = appContentShiftX, y = appContentShiftY),
                     color = Color.White.copy(alpha = 0.92f),
                     fontSize = 11.sp,

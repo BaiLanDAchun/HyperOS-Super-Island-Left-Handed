@@ -20,6 +20,8 @@ private class LeftIslandSnapshot(
     val digitCallTimeDy: Int,
     val appContentDx: Int,
     val appContentDy: Int,
+    val smsContentDx: Int,
+    val smsContentDy: Int,
     val stateOn: BooleanArray,
     val dx: IntArray,
     val dy: IntArray,
@@ -92,6 +94,8 @@ object Cfg {
             digitCallTimeDy = normalized.digitCallTimeDy,
             appContentDx = normalized.appContentDx,
             appContentDy = normalized.appContentDy,
+            smsContentDx = normalized.smsContentDx,
+            smsContentDy = normalized.smsContentDy,
             stateOn = enabled,
             dx = dx,
             dy = dy,
@@ -162,6 +166,11 @@ object Cfg {
     fun appContentDx(): Int = snapshot.appContentDx
 
     fun appContentDy(): Int = snapshot.appContentDy
+
+    /** Separate content offsets for SMS digits and verification prompts. */
+    fun smsContentDx(): Int = snapshot.smsContentDx
+
+    fun smsContentDy(): Int = snapshot.smsContentDy
 
     fun expDx(): Int = offsetX(S_EXP)
 

@@ -599,6 +599,12 @@ private fun StateCard(
     var appContentYDraft by remember(index, repository.revision) {
         mutableFloatStateOf(settings.appContentDy.toFloat())
     }
+    var smsContentXDraft by remember(index, repository.revision) {
+        mutableFloatStateOf(settings.smsContentDx.toFloat())
+    }
+    var smsContentYDraft by remember(index, repository.revision) {
+        mutableFloatStateOf(settings.smsContentDy.toFloat())
+    }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         if (!lengthOnly) {
@@ -611,10 +617,11 @@ private fun StateCard(
                 title = IslandRightContract.STATE_NAMES[index],
                 enabled = settings.enabled,
             )
-            PreciseSliderPreference(
-                value = xDraft,
-                onValueChange = { value ->
-                    xDraft = value
+            if (index != appIconIndex && index != digitIconIndex) {
+                PreciseSliderPreference(
+                    value = xDraft,
+                    onValueChange = { value ->
+                        xDraft = value
                     val rounded = value.roundToInt()
                     val absolute = (IslandRightContract.defaultDx(index) + rounded)
                         .coerceIn(
@@ -655,6 +662,7 @@ private fun StateCard(
                 enabled = settings.enabled && state.enabled,
                 onClick = onSelect,
             )
+            }
             if (index == appIconIndex) {
                 SmallTitle(
                     text = "内容显示",
@@ -802,6 +810,56 @@ private fun StateCard(
                     },
                     title = "通话计时 Y 偏移",
                     valueText = "${signed(callTimeYDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                SmallTitle(
+                    text = "短信内容显示",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                )
+                PreciseSliderPreference(
+                    value = smsContentXDraft,
+                    onValueChange = { value ->
+                        smsContentXDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.smsContentDx) {
+                            repository.setSmsContentPosition(
+                                rounded,
+                                repository.settings.smsContentDy,
+                            )
+                        }
+                    },
+                    title = "短信内容 X 偏移",
+                    valueText = "${signed(smsContentXDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                PreciseSliderPreference(
+                    value = smsContentYDraft,
+                    onValueChange = { value ->
+                        smsContentYDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.smsContentDy) {
+                            repository.setSmsContentPosition(
+                                repository.settings.smsContentDx,
+                                rounded,
+                            )
+                        }
+                    },
+                    title = "短信内容 Y 偏移",
+                    valueText = "${signed(smsContentYDraft.roundToInt())} px",
                     valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
                         IslandRightContract.STATE_OFFSET_MAX.toFloat(),
                     unit = "px",

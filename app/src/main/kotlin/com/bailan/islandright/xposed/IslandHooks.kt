@@ -1191,13 +1191,41 @@ object IslandHooks {
             return
         }
         val artActive = Cfg.stateActive(Cfg.S_ART, context)
-        val artDx = if (artActive) Cfg.artDx().toFloat() else 0f
         val artDy = if (artActive) Cfg.artDy().toFloat() else 0f
         val waveActive = Cfg.stateActive(Cfg.S_WAVE, context)
-        val waveDx = if (waveActive) Cfg.waveDx() + 150f else 0f
         val waveDy = if (waveActive) Cfg.waveDy().toFloat() else 0f
-        val areaLeft = Reflect.call(obj, "getBigIslandAreaLeft")
-        if (areaLeft is View) {
+        val areaLeft = Reflect.call(obj, "getBigIslandAreaLeft") as? View
+        val areaRight = Reflect.call(obj, "getBigIslandAreaRight") as? View
+        val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
+        val artRel = if (artActive) {
+            (Cfg.artDx() - Cfg.defaultDx(Cfg.S_ART)).toFloat()
+        } else {
+            0f
+        }
+        val waveRel = if (waveActive) {
+            (Cfg.waveDx() - Cfg.defaultDx(Cfg.S_WAVE)).toFloat()
+        } else {
+            0f
+        }
+        var groupShift = 0f
+        if (capsule.width > 0) {
+            val leftInfo = areaLeft?.let { view ->
+                val left = layoutLeftRelativeTo(view, capsule)
+                if (left == null) null else left + parentTranslationX(view, capsule) to view.width
+            }
+            val rightInfo = areaRight?.let { view ->
+                val left = layoutLeftRelativeTo(view, capsule)
+                if (left == null) null else left + parentTranslationX(view, capsule) to view.width
+            }
+            val groupLeft = listOfNotNull(leftInfo, rightInfo).minOfOrNull { it.first }
+            val groupRight = listOfNotNull(leftInfo, rightInfo).maxOfOrNull { it.first + it.second }
+            if (groupLeft != null && groupRight != null) {
+                groupShift = (capsule.width - (groupRight - groupLeft)) / 2f - groupLeft
+            }
+        }
+        val artDx = groupShift + artRel
+        val waveDx = groupShift + waveRel
+        if (areaLeft != null) {
             // The SystemUI property updater animates the content areas while
             // the island expands. Keep the configured position fixed instead
             // of letting that animation drag the icons sideways.
@@ -1211,8 +1239,7 @@ object IslandHooks {
         }
         shiftAppIcon(obj, context)
         applyAppContentOffset(obj, context)
-        val areaRight = Reflect.call(obj, "getBigIslandAreaRight")
-        if (areaRight is View) {
+        if (areaRight != null) {
             if (areaRight.translationX != waveDx) areaRight.translationX = waveDx
             if (areaRight.translationY != waveDy) areaRight.translationY = waveDy
             if (waveDx != lastWaveOffX || waveDy != lastWaveOffY) {
@@ -1220,6 +1247,12 @@ object IslandHooks {
                 lastWaveOffX = waveDx
                 lastWaveOffY = waveDy
             }
+        }
+        for (name in arrayOf("island_container_module_text", "island_container_module_right_text")) {
+            val id = Reflect.id(context, name)
+            if (id == 0) continue
+            val content = obj.findViewById<View>(id) ?: continue
+            centerViewHorizontally(content, capsule)
         }
         applyFakeArtWave(obj, context, artDx, artDy, waveDx, waveDy)
     }
@@ -1253,13 +1286,22 @@ object IslandHooks {
         val active = Cfg.stateActive(Cfg.S_DIGIT_ICON, context) &&
             !isChargingIsland(obj, context)
         val callIsland = isCallIsland(obj)
+        val smsIsland = isSmsIsland(obj)
         val dx = if (active) {
-            (if (callIsland) Cfg.digitCallTimeDx() else Cfg.digitTimeDx()).toFloat()
+            when {
+                smsIsland -> Cfg.smsContentDx()
+                callIsland -> Cfg.digitCallTimeDx()
+                else -> Cfg.digitTimeDx()
+            }.toFloat()
         } else {
             0f
         }
         val dy = if (active) {
-            (if (callIsland) Cfg.digitCallTimeDy() else Cfg.digitTimeDy()).toFloat()
+            when {
+                smsIsland -> Cfg.smsContentDy()
+                callIsland -> Cfg.digitCallTimeDy()
+                else -> Cfg.digitTimeDy()
+            }.toFloat()
         } else {
             0f
         }
@@ -1280,58 +1322,40 @@ object IslandHooks {
             // masks the child. When the sub island narrows this layout, the
             // layer clips the leading digit even if clipChildren is false.
             Reflect.call(textLayout, "setShowEdgeFade", false)
-            if (dx == 0f && dy == 0f) {
-                if (digitTimeApplied.remove(textLayout) != null) {
-                    if (textLayout.translationX != 0f) textLayout.translationX = 0f
-                    if (textLayout.translationY != 0f) textLayout.translationY = 0f
-                }
-            } else {
-                // A negative X offset moves the digits past the module's
-                // default left clip. Let containers inside the capsule draw
-                // the full string, while the capsule itself still clips to its
-                // rounded outline.
-                val capsule = Reflect.call(obj, "getBigIslandView") as? View
-                var parent = textLayout.parent
+            val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
+            var parent = textLayout.parent
+            var depth = 0
+            while (parent is ViewGroup && depth < 8 &&
+                parent !== capsule
+            ) {
+                if (parent.clipChildren) parent.clipChildren = false
+                if (parent.clipToPadding) parent.clipToPadding = false
+                parent = parent.parent
+                depth++
+            }
+            centerViewHorizontally(textLayout, capsule, dx)
+            if (textLayout.translationY != dy) textLayout.translationY = dy
+            digitTimeApplied[textLayout] = true
+        }
+        if (!movedTimeLayout && smsIsland) {
+            for (name in arrayOf("island_container_module_text", "island_container_module_right_text")) {
+                val id = Reflect.id(context, name)
+                if (id == 0) continue
+                val content = obj.findViewById<View>(id) ?: continue
+                val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
+                var parent = content.parent
                 var depth = 0
                 while (parent is ViewGroup && depth < 8 &&
-                    (capsule == null || parent !== capsule)
+                    parent !== capsule
                 ) {
                     if (parent.clipChildren) parent.clipChildren = false
                     if (parent.clipToPadding) parent.clipToPadding = false
                     parent = parent.parent
                     depth++
                 }
-                if (textLayout.translationX != dx) textLayout.translationX = dx
-                if (textLayout.translationY != dy) textLayout.translationY = dy
-                digitTimeApplied[textLayout] = true
-            }
-        }
-        if (!movedTimeLayout && isSmsIsland(obj)) {
-            for (name in arrayOf("island_container_module_text", "island_container_module_right_text")) {
-                val id = Reflect.id(context, name)
-                if (id == 0) continue
-                val content = obj.findViewById<View>(id) ?: continue
-                if (dx == 0f && dy == 0f) {
-                    if (digitTimeApplied.remove(content) != null) {
-                        if (content.translationX != 0f) content.translationX = 0f
-                        if (content.translationY != 0f) content.translationY = 0f
-                    }
-                } else {
-                    val capsule = Reflect.call(obj, "getBigIslandView") as? View
-                    var parent = content.parent
-                    var depth = 0
-                    while (parent is ViewGroup && depth < 8 &&
-                        (capsule == null || parent !== capsule)
-                    ) {
-                        if (parent.clipChildren) parent.clipChildren = false
-                        if (parent.clipToPadding) parent.clipToPadding = false
-                        parent = parent.parent
-                        depth++
-                    }
-                    if (content.translationX != dx) content.translationX = dx
-                    if (content.translationY != dy) content.translationY = dy
-                    digitTimeApplied[content] = true
-                }
+                centerViewHorizontally(content, capsule, dx)
+                if (content.translationY != dy) content.translationY = dy
+                digitTimeApplied[content] = true
             }
         }
     }
@@ -1449,21 +1473,59 @@ object IslandHooks {
         }
     }
 
+    private fun layoutLeftRelativeTo(view: View, ancestor: View): Float? {
+        var total = 0f
+        var current: View? = view
+        var depth = 0
+        while (current != null && current !== ancestor && depth < 32) {
+            total += current.left
+            current = current.parent as? View
+            depth++
+        }
+        return if (current === ancestor) total else null
+    }
+
+    private fun parentTranslationX(view: View, ancestor: View): Float {
+        var total = 0f
+        var current = view.parent as? View
+        var depth = 0
+        while (current != null && current !== ancestor && depth < 32) {
+            total += current.translationX
+            current = current.parent as? View
+            depth++
+        }
+        return total
+    }
+
+    private fun alignViewRight(view: View, capsule: View, marginPx: Float, extraX: Float = 0f) {
+        if (capsule.width <= 0 || view.width <= 0) return
+        val layoutLeft = layoutLeftRelativeTo(view, capsule) ?: return
+        val parentTx = parentTranslationX(view, capsule)
+        val targetLeft = capsule.width - marginPx - view.width
+        val translation = targetLeft - layoutLeft - parentTx + extraX
+        if (view.translationX != translation) view.translationX = translation
+    }
+
+    private fun centerViewHorizontally(view: View, capsule: View, extraX: Float = 0f) {
+        if (capsule.width <= 0 || view.width <= 0) return
+        val layoutLeft = layoutLeftRelativeTo(view, capsule) ?: return
+        val parentTx = parentTranslationX(view, capsule)
+        val targetLeft = (capsule.width - view.width) / 2f
+        val translation = targetLeft - layoutLeft - parentTx + extraX
+        if (view.translationX != translation) view.translationX = translation
+    }
+
     private fun shiftAppIcon(obj: Any?, context: Context) {
         if (obj !is View) return
         try {
-            val castIsland = isFunctionalIsland(obj)
-            val leftPicName = leftPicName(obj)
-            if (!castIsland) {
-                if (leftPicName == null) return
-                if (leftPicName.contains("album") || leftPicName.contains("media") ||
-                    leftPicName.contains("cover") || isDigitTextIsland(obj)
-                ) {
-                    return
-                }
-            }
+            if (isMediaIsland(obj) || isChargingIsland(obj, context)) return
             var icon: View? = null
-            val names = arrayOf("island_app_icon", "island_icon", "island_fix_icon")
+            val names = arrayOf(
+                "island_app_icon",
+                "island_icon",
+                "island_fix_icon",
+                "island_container_module_icon",
+            )
             for (name in names) {
                 val id = Reflect.id(context, name)
                 if (id != 0) {
@@ -1475,24 +1537,10 @@ object IslandHooks {
                 }
             }
             if (icon == null) return
-            val stateIndex = if (castIsland) Cfg.S_DIGIT_ICON else Cfg.S_APP_ICON
-            val active = Cfg.stateActive(stateIndex, context)
-            val dx = if (active) {
-                if (castIsland) Cfg.digitIconDx().toFloat() else Cfg.appIconDx().toFloat()
-            } else {
-                0f
-            }
-            val dy = if (active) {
-                if (castIsland) Cfg.digitIconDy().toFloat() else Cfg.appIconDy().toFloat()
-            } else {
-                0f
-            }
-            val changed = icon.translationX != dx || icon.translationY != dy
-            if (icon.translationX != dx) icon.translationX = dx
-            if (icon.translationY != dy) icon.translationY = dy
-            if (changed) {
-                IslandLog.i("app icon shift tx=$dx id=${icon.id} pic=$leftPicName")
-            }
+            val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
+            val marginPx = Reflect.dp(context, 16).toFloat()
+            alignViewRight(icon, capsule, marginPx)
+            IslandLog.i("icon fixed right=16dp id=${icon.id} pic=${leftPicName(obj)}")
         } catch (error: Throwable) {
             IslandLog.e("shiftAppIcon", error)
         }
@@ -1510,15 +1558,27 @@ object IslandHooks {
                         !picName.contains("media") &&
                         !picName.contains("cover"))) &&
                 hasAppIcon(obj, context)
-            val active = appIsland && Cfg.stateActive(Cfg.S_APP_ICON, context)
-            val dx = if (active) Cfg.appContentDx().toFloat() else 0f
-            val dy = if (active) Cfg.appContentDy().toFloat() else 0f
+            if (!appIsland) return
+            val active = Cfg.stateActive(Cfg.S_APP_ICON, context)
+            val extraX = if (active) Cfg.appContentDx().toFloat() else 0f
+            val extraY = if (active) Cfg.appContentDy().toFloat() else 0f
+            val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
             for (name in arrayOf("island_container_module_text", "island_container_module_right_text")) {
                 val id = Reflect.id(context, name)
                 if (id == 0) continue
                 val content = obj.findViewById<View>(id) ?: continue
-                if (content.translationX != dx) content.translationX = dx
-                if (content.translationY != dy) content.translationY = dy
+                var parent = content.parent
+                var depth = 0
+                while (parent is ViewGroup && depth < 8 &&
+                    (capsule === obj || parent !== capsule)
+                ) {
+                    if (parent.clipChildren) parent.clipChildren = false
+                    if (parent.clipToPadding) parent.clipToPadding = false
+                    parent = parent.parent
+                    depth++
+                }
+                centerViewHorizontally(content, capsule, extraX)
+                if (content.translationY != extraY) content.translationY = extraY
             }
         } catch (error: Throwable) {
             IslandLog.e("applyAppContentOffset", error)
