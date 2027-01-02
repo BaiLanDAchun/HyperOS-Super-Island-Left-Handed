@@ -24,7 +24,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,7 +68,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -671,10 +669,7 @@ private fun StateCard(
             )
             }
             if (index == appIconIndex) {
-                SmallTitle(
-                    text = "内容显示",
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                )
+                SectionTitle("内容显示")
                 PreciseSliderPreference(
                     value = appContentXDraft,
                     onValueChange = { value ->
@@ -723,10 +718,7 @@ private fun StateCard(
                 )
             }
             if (index == digitIconIndex) {
-                SmallTitle(
-                    text = "时间数字显示",
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                )
+                SectionTitle("时间数字显示")
                 PreciseSliderPreference(
                     value = timeXDraft,
                     onValueChange = { value ->
@@ -773,10 +765,7 @@ private fun StateCard(
                     enabled = settings.enabled && state.enabled,
                     onClick = onSelect,
                 )
-                SmallTitle(
-                    text = "通话计时显示",
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                )
+                SectionTitle("通话计时显示")
                 PreciseSliderPreference(
                     value = callTimeXDraft,
                     onValueChange = { value ->
@@ -826,10 +815,7 @@ private fun StateCard(
 
             }
             if (index == smsIndex) {
-                SmallTitle(
-                    text = "短信数字 / 提示文字",
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                )
+                SectionTitle("短信数字 / 提示文字")
                 PreciseSliderPreference(
                     value = smsContentXDraft,
                     onValueChange = { value ->
@@ -924,10 +910,7 @@ private fun StateCard(
                 )
             }
         } else {
-            SmallTitle(
-                text = IslandRightContract.STATE_NAMES[index],
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-            )
+            SectionTitle(IslandRightContract.STATE_NAMES[index])
         }
         PreciseSliderPreference(
             value = widthDraft,
@@ -974,11 +957,24 @@ private fun StateCard(
 
 @Composable
 private fun SectionTitle(text: String) {
-    SmallTitle(
-        text = text,
-        modifier = Modifier.padding(top = 8.dp),
-        insideMargin = PaddingValues(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-    )
+    val scheme = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            color = scheme.onSurfaceVariantSummary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Normal,
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(scheme.surfaceVariant)
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
 }
 
 @Composable
