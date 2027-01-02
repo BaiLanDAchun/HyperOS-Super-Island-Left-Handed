@@ -22,6 +22,8 @@ private class LeftIslandSnapshot(
     val appContentDy: Int,
     val smsContentDx: Int,
     val smsContentDy: Int,
+    val smsTextDx: Int,
+    val smsTextDy: Int,
     val stateOn: BooleanArray,
     val dx: IntArray,
     val dy: IntArray,
@@ -96,6 +98,8 @@ object Cfg {
             appContentDy = normalized.appContentDy,
             smsContentDx = normalized.smsContentDx,
             smsContentDy = normalized.smsContentDy,
+            smsTextDx = normalized.smsTextDx,
+            smsTextDy = normalized.smsTextDy,
             stateOn = enabled,
             dx = dx,
             dy = dy,
@@ -171,6 +175,10 @@ object Cfg {
     fun smsContentDx(): Int = snapshot.smsContentDx
 
     fun smsContentDy(): Int = snapshot.smsContentDy
+
+    fun smsTextDx(): Int = snapshot.smsTextDx
+
+    fun smsTextDy(): Int = snapshot.smsTextDy
 
     fun expDx(): Int = offsetX(S_EXP)
 

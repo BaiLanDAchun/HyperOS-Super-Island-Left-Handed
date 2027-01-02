@@ -1365,23 +1365,18 @@ object IslandHooks {
         }
         val active = Cfg.stateActive(Cfg.S_DIGIT_ICON, context) &&
             !isChargingIsland(obj, context)
+        if (isSmsIsland(obj)) {
+            applySmsContent(obj, context, active)
+            return
+        }
         val callIsland = isCallIsland(obj)
-        val smsIsland = isSmsIsland(obj)
         val dx = if (active) {
-            when {
-                smsIsland -> Cfg.smsContentDx()
-                callIsland -> Cfg.digitCallTimeDx()
-                else -> Cfg.digitTimeDx()
-            }.toFloat()
+            (if (callIsland) Cfg.digitCallTimeDx() else Cfg.digitTimeDx()).toFloat()
         } else {
             0f
         }
         val dy = if (active) {
-            when {
-                smsIsland -> Cfg.smsContentDy()
-                callIsland -> Cfg.digitCallTimeDy()
-                else -> Cfg.digitTimeDy()
-            }.toFloat()
+            (if (callIsland) Cfg.digitCallTimeDy() else Cfg.digitTimeDy()).toFloat()
         } else {
             0f
         }
@@ -1417,26 +1412,43 @@ object IslandHooks {
             if (textLayout.translationY != dy) textLayout.translationY = dy
             digitTimeApplied[textLayout] = true
         }
-        if (!movedTimeLayout && smsIsland) {
-            for (name in arrayOf("island_container_module_text", "island_container_module_right_text")) {
-                val id = Reflect.id(context, name)
-                if (id == 0) continue
-                val content = obj.findViewById<View>(id) ?: continue
-                val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
-                var parent = content.parent
-                var depth = 0
-                while (parent is ViewGroup && depth < 8 &&
-                    parent !== capsule
-                ) {
-                    if (parent.clipChildren) parent.clipChildren = false
-                    if (parent.clipToPadding) parent.clipToPadding = false
-                    parent = parent.parent
-                    depth++
-                }
-                centerViewHorizontally(content, capsule, dx)
-                if (content.translationY != dy) content.translationY = dy
-                digitTimeApplied[content] = true
-            }
+    }
+
+    /**
+     * SMS islands contain a number and a prompt text in the same text area.
+     * Center that area as a group so the two parts keep their native layout,
+     * then offer independent offsets for the number and the text views.
+     */
+    private fun applySmsContent(obj: View, context: Context, active: Boolean) {
+        val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
+        fun find(name: String): View? {
+            val id = Reflect.id(context, name)
+            return if (id == 0) null else obj.findViewById(id)
+        }
+        val outer = find("island_container_module_text")
+            ?: find("island_container_module_right_text")
+        if (outer != null) {
+            centerViewHorizontally(outer, capsule)
+            digitTimeApplied[outer] = true
+        }
+        val number = find("island_title")
+            ?: find("island_container_module_same_width_digit")
+            ?: find("fixed_width_fade_layout")
+        val text = find("island_content")
+        val prompt = find("island_front_title")
+        val numberDx = if (active) Cfg.smsContentDx().toFloat() else 0f
+        val numberDy = if (active) Cfg.smsContentDy().toFloat() else 0f
+        val textDx = if (active) Cfg.smsTextDx().toFloat() else 0f
+        val textDy = if (active) Cfg.smsTextDy().toFloat() else 0f
+        if (number != null) {
+            if (number.translationX != numberDx) number.translationX = numberDx
+            if (number.translationY != numberDy) number.translationY = numberDy
+            digitTimeApplied[number] = true
+        }
+        for (view in listOfNotNull(text, prompt)) {
+            if (view.translationX != textDx) view.translationX = textDx
+            if (view.translationY != textDy) view.translationY = textDy
+            digitTimeApplied[view] = true
         }
     }
 

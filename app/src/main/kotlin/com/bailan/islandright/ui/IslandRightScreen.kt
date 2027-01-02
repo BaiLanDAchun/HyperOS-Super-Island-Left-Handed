@@ -605,6 +605,12 @@ private fun StateCard(
     var smsContentYDraft by remember(index, repository.revision) {
         mutableFloatStateOf(settings.smsContentDy.toFloat())
     }
+    var smsTextXDraft by remember(index, repository.revision) {
+        mutableFloatStateOf(settings.smsTextDx.toFloat())
+    }
+    var smsTextYDraft by remember(index, repository.revision) {
+        mutableFloatStateOf(settings.smsTextDy.toFloat())
+    }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         if (!lengthOnly) {
@@ -817,7 +823,7 @@ private fun StateCard(
                     onClick = onSelect,
                 )
                 SmallTitle(
-                    text = "短信内容显示",
+                    text = "短信数字 / 提示文字",
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                 )
                 PreciseSliderPreference(
@@ -835,7 +841,7 @@ private fun StateCard(
                             )
                         }
                     },
-                    title = "短信内容 X 偏移",
+                    title = "短信数字 X 偏移",
                     valueText = "${signed(smsContentXDraft.roundToInt())} px",
                     valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
                         IslandRightContract.STATE_OFFSET_MAX.toFloat(),
@@ -858,8 +864,54 @@ private fun StateCard(
                             )
                         }
                     },
-                    title = "短信内容 Y 偏移",
+                    title = "短信数字 Y 偏移",
                     valueText = "${signed(smsContentYDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                PreciseSliderPreference(
+                    value = smsTextXDraft,
+                    onValueChange = { value ->
+                        smsTextXDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.smsTextDx) {
+                            repository.setSmsTextPosition(
+                                rounded,
+                                repository.settings.smsTextDy,
+                            )
+                        }
+                    },
+                    title = "短信文字 X 偏移",
+                    valueText = "${signed(smsTextXDraft.roundToInt())} px",
+                    valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
+                        IslandRightContract.STATE_OFFSET_MAX.toFloat(),
+                    unit = "px",
+                    enabled = settings.enabled && state.enabled,
+                    onClick = onSelect,
+                )
+                PreciseSliderPreference(
+                    value = smsTextYDraft,
+                    onValueChange = { value ->
+                        smsTextYDraft = value
+                        val rounded = value.roundToInt().coerceIn(
+                            IslandRightContract.STATE_OFFSET_MIN,
+                            IslandRightContract.STATE_OFFSET_MAX,
+                        )
+                        if (rounded != repository.settings.smsTextDy) {
+                            repository.setSmsTextPosition(
+                                repository.settings.smsTextDx,
+                                rounded,
+                            )
+                        }
+                    },
+                    title = "短信文字 Y 偏移",
+                    valueText = "${signed(smsTextYDraft.roundToInt())} px",
                     valueRange = IslandRightContract.STATE_OFFSET_MIN.toFloat()..
                         IslandRightContract.STATE_OFFSET_MAX.toFloat(),
                     unit = "px",

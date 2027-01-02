@@ -27,6 +27,8 @@ object IslandParamsJson {
         root.put(IslandRightContract.KEY_APP_CONTENT_DY, normalized.appContentDy)
         root.put(IslandRightContract.KEY_SMS_CONTENT_DX, normalized.smsContentDx)
         root.put(IslandRightContract.KEY_SMS_CONTENT_DY, normalized.smsContentDy)
+        root.put(IslandRightContract.KEY_SMS_TEXT_DX, normalized.smsTextDx)
+        root.put(IslandRightContract.KEY_SMS_TEXT_DY, normalized.smsTextDy)
         root.put("log", false)
 
         val states = JSONArray()
@@ -65,6 +67,14 @@ object IslandParamsJson {
                 appContentDy = root.optInt(IslandRightContract.KEY_APP_CONTENT_DY, 0),
                 smsContentDx = root.optInt(IslandRightContract.KEY_SMS_CONTENT_DX, 0),
                 smsContentDy = root.optInt(IslandRightContract.KEY_SMS_CONTENT_DY, 0),
+                smsTextDx = root.optInt(
+                    IslandRightContract.KEY_SMS_TEXT_DX,
+                    root.optInt(IslandRightContract.KEY_SMS_CONTENT_DX, 0),
+                ),
+                smsTextDy = root.optInt(
+                    IslandRightContract.KEY_SMS_TEXT_DY,
+                    root.optInt(IslandRightContract.KEY_SMS_CONTENT_DY, 0),
+                ),
             )
             val states = root.optJSONArray("states")
             if (states != null) {
