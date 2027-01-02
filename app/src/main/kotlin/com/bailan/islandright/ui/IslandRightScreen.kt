@@ -1,9 +1,6 @@
 package com.bailan.islandright.ui
 
-import android.Manifest
 import android.app.Activity
-import android.content.pm.PackageManager
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -67,7 +64,6 @@ import com.bailan.islandright.data.IslandRightContract
 import com.bailan.islandright.data.IslandRightSettings
 import com.bailan.islandright.data.SettingsRepository
 import com.bailan.islandright.util.RootActions
-import com.bailan.islandright.util.SmsTestNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -571,29 +567,6 @@ private fun StateCard(
 ) {
     val state = settings.state(index)
     val lengthOnly = index in IslandRightContract.LENGTH_ONLY_STATE_INDICES
-    val testContext = LocalContext.current
-    var autoSmsTest by remember {
-        mutableStateOf(SmsTestNotifier.isAutoEnabled(testContext))
-    }
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
-            SmsTestNotifier.triggerNow(testContext)
-        } else {
-            Toast.makeText(testContext, "需要通知权限才能显示测试短信岛", Toast.LENGTH_SHORT).show()
-        }
-    }
-    val triggerSmsTest: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            testContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            SmsTestNotifier.triggerNow(testContext)
-        }
-    }
     val relativeX = state.dx - IslandRightContract.defaultDx(index)
     val relativeY = state.dy - IslandRightContract.defaultDy(index)
     val currentWidth = if (index == 0) settings.bigWidth else state.width
@@ -870,7 +843,6 @@ private fun StateCard(
                                 rounded,
                                 repository.settings.smsContentDy,
                             )
-                            if (autoSmsTest) SmsTestNotifier.triggerDebounced(testContext)
                         }
                     },
                     title = "短信数字 X 偏移",
@@ -894,7 +866,6 @@ private fun StateCard(
                                 repository.settings.smsContentDx,
                                 rounded,
                             )
-                            if (autoSmsTest) SmsTestNotifier.triggerDebounced(testContext)
                         }
                     },
                     title = "短信数字 Y 偏移",
@@ -918,7 +889,6 @@ private fun StateCard(
                                 rounded,
                                 repository.settings.smsTextDy,
                             )
-                            if (autoSmsTest) SmsTestNotifier.triggerDebounced(testContext)
                         }
                     },
                     title = "短信文字 X 偏移",
@@ -942,7 +912,6 @@ private fun StateCard(
                                 repository.settings.smsTextDx,
                                 rounded,
                             )
-                            if (autoSmsTest) SmsTestNotifier.triggerDebounced(testContext)
                         }
                     },
                     title = "短信文字 Y 偏移",
@@ -953,36 +922,6 @@ private fun StateCard(
                     enabled = settings.enabled && state.enabled,
                     onClick = onSelect,
                 )
-                SmallTitle(
-                    text = "岛屿测试",
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                )
-                SwitchPreference(
-                    checked = autoSmsTest,
-                    onCheckedChange = { enabled ->
-                        autoSmsTest = enabled
-                        SmsTestNotifier.setAutoEnabled(testContext, enabled)
-                        if (enabled) triggerSmsTest()
-                    },
-                    title = "修改短信参数时自动触发测试岛",
-                    enabled = settings.enabled && state.enabled,
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = settings.enabled && state.enabled) {
-                            triggerSmsTest()
-                        }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "立即触发测试短信岛",
-                        color = MiuixTheme.colorScheme.primary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
             }
         } else {
             SmallTitle(

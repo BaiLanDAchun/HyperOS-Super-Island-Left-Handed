@@ -129,7 +129,7 @@ object IslandRightContract {
     val LENGTH_ONLY_STATE_INDICES = setOf(2, 9)
 
     /** Styles editable in the custom page; big length is controlled on the main page. */
-    val EDITABLE_STATE_INDICES = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+    val EDITABLE_STATE_INDICES = listOf(1, 2, 3, 5, 6, 7, 8, 9, 10)
 
     const val PARAMS_FORMAT = "left-island-params"
     const val PARAMS_VERSION = 1
