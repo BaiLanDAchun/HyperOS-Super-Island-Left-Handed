@@ -1207,30 +1207,15 @@ object IslandHooks {
         } else {
             0f
         }
-        var groupShift = 0f
-        if (capsule.width > 0) {
-            val leftInfo = areaLeft?.let { view ->
-                val left = layoutLeftRelativeTo(view, capsule)
-                if (left == null) null else left + parentTranslationX(view, capsule) to view.width
-            }
-            val rightInfo = areaRight?.let { view ->
-                val left = layoutLeftRelativeTo(view, capsule)
-                if (left == null) null else left + parentTranslationX(view, capsule) to view.width
-            }
-            val groupLeft = listOfNotNull(leftInfo, rightInfo).minOfOrNull { it.first }
-            val groupRight = listOfNotNull(leftInfo, rightInfo).maxOfOrNull { it.first + it.second }
-            if (groupLeft != null && groupRight != null) {
-                groupShift = (capsule.width - (groupRight - groupLeft)) / 2f - groupLeft
-            }
-        }
-        val artDx = groupShift + artRel
-        val waveDx = groupShift + waveRel
+        val marginPx = Reflect.dp(context, 8).toFloat()
+        var artDx = 0f
+        var waveDx = 0f
         if (areaLeft != null) {
-            // The SystemUI property updater animates the content areas while
-            // the island expands. Keep the configured position fixed instead
-            // of letting that animation drag the icons sideways.
-            if (areaLeft.translationX != artDx) areaLeft.translationX = artDx
-            if (areaLeft.translationY != artDy) areaLeft.translationY = artDy
+            // Media cover is an icon: keep it in the right-side 8dp lane,
+            // with equal top/bottom margins through vertical centering.
+            alignViewRight(areaLeft, capsule, marginPx, artRel)
+            centerViewVertically(areaLeft, capsule, artDy)
+            artDx = areaLeft.translationX
             if (artDx != lastArtOffX || artDy != lastArtOffY) {
                 IslandLog.i("art offset X=$artDx Y=$artDy")
                 lastArtOffX = artDx
@@ -1240,7 +1225,9 @@ object IslandHooks {
         shiftAppIcon(obj, context)
         applyAppContentOffset(obj, context)
         if (areaRight != null) {
-            if (areaRight.translationX != waveDx) areaRight.translationX = waveDx
+            // Equalizer / media info stays in the middle.
+            centerViewHorizontally(areaRight, capsule, waveRel)
+            waveDx = areaRight.translationX
             if (areaRight.translationY != waveDy) areaRight.translationY = waveDy
             if (waveDx != lastWaveOffX || waveDy != lastWaveOffY) {
                 IslandLog.i("wave offset X=$waveDx Y=$waveDy")
@@ -1497,6 +1484,30 @@ object IslandHooks {
         return total
     }
 
+    private fun layoutTopRelativeTo(view: View, ancestor: View): Float? {
+        var total = 0f
+        var current: View? = view
+        var depth = 0
+        while (current != null && current !== ancestor && depth < 32) {
+            total += current.top
+            current = current.parent as? View
+            depth++
+        }
+        return if (current === ancestor) total else null
+    }
+
+    private fun parentTranslationY(view: View, ancestor: View): Float {
+        var total = 0f
+        var current = view.parent as? View
+        var depth = 0
+        while (current != null && current !== ancestor && depth < 32) {
+            total += current.translationY
+            current = current.parent as? View
+            depth++
+        }
+        return total
+    }
+
     private fun alignViewRight(view: View, capsule: View, marginPx: Float, extraX: Float = 0f) {
         if (capsule.width <= 0 || view.width <= 0) return
         val layoutLeft = layoutLeftRelativeTo(view, capsule) ?: return
@@ -1513,6 +1524,15 @@ object IslandHooks {
         val targetLeft = (capsule.width - view.width) / 2f
         val translation = targetLeft - layoutLeft - parentTx + extraX
         if (view.translationX != translation) view.translationX = translation
+    }
+
+    private fun centerViewVertically(view: View, capsule: View, extraY: Float = 0f) {
+        if (capsule.height <= 0 || view.height <= 0) return
+        val layoutTop = layoutTopRelativeTo(view, capsule) ?: return
+        val parentTy = parentTranslationY(view, capsule)
+        val targetTop = (capsule.height - view.height) / 2f
+        val translation = targetTop - layoutTop - parentTy + extraY
+        if (view.translationY != translation) view.translationY = translation
     }
 
     private fun shiftAppIcon(obj: Any?, context: Context) {

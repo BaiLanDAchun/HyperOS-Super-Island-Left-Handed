@@ -504,21 +504,6 @@ private fun BigCapsule(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .offset(x = artShift)
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        PreviewIslandContent.copy(alpha = 0.82f),
-                                        PreviewIslandContent.copy(alpha = 0.32f),
-                                    ),
-                                ),
-                            )
-                            .targetRing(highlightArt, CircleShape),
-                    )
                     EqualizerIcon(
                         modifier = Modifier
                             .offset(x = waveShift)
@@ -533,6 +518,23 @@ private fun BigCapsule(
                         fontWeight = FontWeight.Medium,
                     )
                 }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 8.dp)
+                        .offset(x = artShift)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    PreviewIslandContent.copy(alpha = 0.82f),
+                                    PreviewIslandContent.copy(alpha = 0.32f),
+                                ),
+                            ),
+                        )
+                        .targetRing(highlightArt, CircleShape),
+                )
             }
 
             CapsuleContent.DIGIT -> {
