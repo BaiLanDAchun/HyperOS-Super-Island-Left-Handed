@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -491,6 +492,9 @@ private fun BigCapsule(
     timeShiftX: Dp = 0.dp,
     timeShiftY: Dp = 0.dp,
 ) {
+    val iconEndPadding = with(LocalDensity.current) {
+        (8.dp.toPx() - 1f).toDp()
+    }
     Box(
         modifier = modifier
             .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
@@ -523,7 +527,7 @@ private fun BigCapsule(
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(end = 8.dp)
+                        .padding(end = iconEndPadding)
                         .offset(x = artShift)
                         .size(20.dp)
                         .clip(CircleShape)
@@ -544,7 +548,7 @@ private fun BigCapsule(
                     modifier = Modifier
                         .align(if (alignIconRight) Alignment.CenterEnd else Alignment.CenterStart)
                         .padding(
-                            end = if (alignIconRight) 8.dp else 0.dp,
+                            end = if (alignIconRight) iconEndPadding else 0.dp,
                             start = if (alignIconRight) 0.dp else 12.dp,
                         )
                         .width(24.dp)
@@ -577,7 +581,7 @@ private fun BigCapsule(
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(end = 8.dp)
+                        .padding(end = iconEndPadding)
                         .size(20.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(

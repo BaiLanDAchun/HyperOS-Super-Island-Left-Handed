@@ -1302,7 +1302,7 @@ object IslandHooks {
         } else {
             0f
         }
-        val marginPx = Reflect.dp(context, 8).toFloat()
+        val marginPx = Reflect.dp(context, 8).toFloat() - 1f
         var artDx = 0f
         var waveDx = 0f
         if (areaLeft != null) {
@@ -1417,48 +1417,34 @@ object IslandHooks {
     }
 
     /**
-     * SMS islands contain a number and a prompt text in the same text area.
-     * Center that area as a group so the two parts keep their native layout,
-     * then offer independent offsets for the number and the text views.
+     * Verification-code SMS islands render the prompt (image + "验证码") in a
+     * fixed-width text module and the numeric code in the right text module.
+     * Keep that native layout; offer independent offsets for the two parts.
      */
     private fun applySmsContent(obj: View, context: Context, active: Boolean) {
-        val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
         fun find(name: String): View? {
             val id = Reflect.id(context, name)
             return if (id == 0) null else obj.findViewById(id)
         }
-        val outer = find("island_container_module_text")
-            ?: find("island_container_module_right_text")
-        if (outer != null) {
-            centerViewHorizontally(outer, capsule)
-            digitTimeApplied[outer] = true
-        }
-        val title = find("island_title")
-        val content = find("island_content")
-        val frontTitle = find("island_front_title")
-        val candidates = listOfNotNull(title, content, frontTitle).distinct()
-        val numberViews = mutableListOf<View>()
+        // The verification-code island is two independent modules:
+        // - image + prompt ("验证码") in fixed_width_fade_layout
+        // - the numeric code in the right text module (island_title)
+        // Do not center either module independently; preserve the native
+        // left/right layout and only apply the two offsets.
+        val numberViews = listOfNotNull(
+            find("island_title"),
+            find("island_container_module_same_width_digit"),
+        ).distinct()
         val textViews = mutableListOf<View>()
-        for (view in candidates) {
-            val value = (view as? TextView)?.text?.toString().orEmpty()
-            val digits = value.count { it.isDigit() }
-            if (digits >= 3 && digits * 2 >= value.length) {
-                numberViews += view
-            } else {
-                textViews += view
-            }
+        val fadeLayout = find("fixed_width_fade_layout")
+        if (fadeLayout != null) {
+            textViews += fadeLayout
+        } else {
+            find("fixed_width_text")?.let { textViews += it }
+            find("unit_text")?.let { textViews += it }
         }
-        // Some dynamic-island versions expose the code in a dedicated
-        // same-width-digit layout instead of island_title.
-        val digitLayout = find("island_container_module_same_width_digit")
-            ?: find("fixed_width_fade_layout")
-        if (digitLayout != null && digitLayout !in candidates) {
-            numberViews += digitLayout
-        }
-        if (numberViews.isEmpty()) {
-            // Fallback: title was the number in the original layout.
-            title?.let { numberViews += it }
-        }
+        find("island_content")?.let { if (it !in textViews) textViews += it }
+        find("island_front_title")?.let { if (it !in textViews) textViews += it }
         val numberDx = if (active) Cfg.smsContentDx().toFloat() else 0f
         val numberDy = if (active) Cfg.smsContentDy().toFloat() else 0f
         val textDx = if (active) Cfg.smsTextDx().toFloat() else 0f
@@ -1686,9 +1672,9 @@ object IslandHooks {
             }
             if (icon == null) return
             val capsule = Reflect.call(obj, "getBigIslandView") as? View ?: obj
-            val marginPx = Reflect.dp(context, 8).toFloat()
+            val marginPx = Reflect.dp(context, 8).toFloat() - 1f
             alignViewRight(icon, capsule, marginPx)
-            IslandLog.i("icon fixed right=8dp id=${icon.id} pic=${leftPicName(obj)}")
+            IslandLog.i("icon fixed right=8dp-1px id=${icon.id} pic=${leftPicName(obj)}")
         } catch (error: Throwable) {
             IslandLog.e("shiftAppIcon", error)
         }
